@@ -125,7 +125,14 @@ class EyeGaze {
   void request_sample() { __atomic_store_n(reinterpret_cast<uint32_t*>(base_ + kRequested), 1u, __ATOMIC_RELEASE); }
   pthread_mutex_t* shm_mutex() { return reinterpret_cast<pthread_mutex_t*>(base_ + kMutex); }
   bool lock_shm() {
-    const int code = pthread_mutex_lock(shm_mutex());
+    timespec deadline{};
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_nsec += 200'000'000;
+    if (deadline.tv_nsec >= 1'000'000'000) {
+      deadline.tv_sec += 1;
+      deadline.tv_nsec -= 1'000'000'000;
+    }
+    const int code = pthread_mutex_timedlock(shm_mutex(), &deadline);
     if (code == EOWNERDEAD) {
       pthread_mutex_consistent(shm_mutex());
       return true;

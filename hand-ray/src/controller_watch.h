@@ -20,7 +20,7 @@ class ControllerPresence {
     }
     moving_ = tracked && speed_m_s > p.move_speed_m_s;
     const double hold = held_ ? p.hold_m + p.hold_release_m : p.hold_m;
-    held_ = tracked && (hand_distance_m >= 0 ? hand_distance_m < hold : in_use_);
+    held_ = tracked && hand_distance_m >= 0 && hand_distance_m < hold;
     if (moving_ || held_) {
       active_ns_ = now_ns;
       ever_active_ = true;

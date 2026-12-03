@@ -12,7 +12,8 @@ panel=panel/build/frame-hand-tracking-panel
 opencv_license=$root/build/mercury/deps/opencv-4.6.0/LICENSE
 test "$(uname -m)" = aarch64 || { echo 'Run on the Frame (Linux aarch64).' >&2; exit 2; }
 for file in build/lib/libframehand_mercury_v10.so "$driver" "$panel" models/fp16/grayscale_detection_160x160.onnx \
-  models/fp16/grayscale_keypoint_jan18.onnx; do
+  models/fp16/grayscale_keypoint_jan18.onnx models/e42b-fp16/grayscale_detection_160x160.onnx \
+  models/e42b-fp16/grayscale_keypoint_jan18.onnx; do
   test -f "$root/$file" || { echo "$file is missing: build first (sudo bash install.sh --build)" >&2; exit 2; }
 done
 test -f "$opencv_license" || { echo "OpenCV license not found ($opencv_license)" >&2; exit 2; }
@@ -20,7 +21,7 @@ test -f "$opencv_license" || { echo "OpenCV license not found ($opencv_license)"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 tar -C "$root" --exclude=./.git --exclude=./.idea --exclude=./.venv --exclude=./runtime --exclude=./build \
-  --exclude=./dist \
+  --exclude=./dist --exclude=./hand-ray/build --exclude=./RELEASE --exclude='*.blend1' \
   --exclude=./panel/build --exclude=__pycache__ --exclude='*.pyc' -cf - . | tar -C "$stage" -xf -
 mkdir -p "$stage/build" "$stage/panel/build"
 cp -a "$root/build/lib" "$stage/build/lib"

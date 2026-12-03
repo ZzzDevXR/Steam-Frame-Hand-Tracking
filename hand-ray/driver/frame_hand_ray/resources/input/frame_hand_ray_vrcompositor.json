@@ -4,7 +4,7 @@
 	"app_key": "openvr.component.vrcompositor",
 	"category": "steamvr_input",
 	"controller_type": "frame_hand_ray",
-	"description": "Hand ray from Frame Hand Tracking: the ray aims the laser, a pinch clicks (hold to drag). Only the hand carrying the laser presses /input/laser and /input/pointing. A pinch with the palm towards the eyes presses /input/system (the dashboard).",
+	"description": "Hand ray from Frame Hand Tracking: the ray aims the laser, a pinch clicks (hold to drag). Only the hand carrying the laser pulses /input/switch_hand and holds /input/pointing. A pinch with the palm towards the eyes presses /input/system (the dashboard).",
 	"name": "Hand Ray: dashboard and overlays",
 	"options": {},
 	"simulated_actions": [],
@@ -21,8 +21,8 @@
 		},
 		"/actions/lasermouse_secondary": {
 			"sources": [
-				{ "path": "/user/hand/left/input/pointing", "mode": "button", "inputs": { "click": { "output": "/actions/lasermouse_secondary/in/switchlaserhand" } } },
-				{ "path": "/user/hand/right/input/pointing", "mode": "button", "inputs": { "click": { "output": "/actions/lasermouse_secondary/in/switchlaserhand" } } }
+				{ "path": "/user/hand/left/input/switch_hand", "mode": "button", "inputs": { "click": { "output": "/actions/lasermouse_secondary/in/switchlaserhand" } } },
+				{ "path": "/user/hand/right/input/switch_hand", "mode": "button", "inputs": { "click": { "output": "/actions/lasermouse_secondary/in/switchlaserhand" } } }
 			]
 		},
 		"/actions/system": {

@@ -1,6 +1,8 @@
 #include "vr_panel.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
@@ -100,6 +102,11 @@ void VrPanel::shutdown() {
   panel_texture_.destroy();
   thumbnail_texture_.destroy();
   for (OverlayTexture& texture : outline_texture_) texture.destroy();
+  gpu_hand3d_.destroy();
+  gpu_hand3d_failed_ = false;
+  stereo_texel_aspect_ = 1.0f;
+  stereo_height_to_width_ = 1.0f;
+  outline_stereo_[0] = outline_stereo_[1] = false;
   gpu_outline_.destroy();
   gpu_outline_failed_ = false;
   vulkan_.destroy();
@@ -187,6 +194,40 @@ void VrPanel::save_mask(bool on) {
     std::fprintf(stderr, "[VR] saving handMask: %s\n", vr::VRSettings()->GetSettingsErrorNameFromEnum(error));
 }
 
+std::string VrPanel::style() const {
+  if (!connected_) return "holo";
+  char value[32] = {};
+  vr::EVRSettingsError error = vr::VRSettingsError_None;
+  vr::VRSettings()->GetString("driver_frame_hand_ray", "handStyle", value, sizeof value, &error);
+  if (error == vr::VRSettingsError_None && std::string(value) == "paw") return "paw";
+  return "holo";
+}
+
+void VrPanel::save_style(const std::string& style) {
+  if (!connected_) return;
+  vr::EVRSettingsError error = vr::VRSettingsError_None;
+  vr::VRSettings()->SetString("driver_frame_hand_ray", "handStyle", style.c_str(), &error);
+  if (error != vr::VRSettingsError_None)
+    std::fprintf(stderr, "[VR] saving handStyle: %s\n", vr::VRSettings()->GetSettingsErrorNameFromEnum(error));
+}
+
+std::string VrPanel::model() const {
+  if (!connected_) return "stock";
+  char value[32] = {};
+  vr::EVRSettingsError error = vr::VRSettingsError_None;
+  vr::VRSettings()->GetString("driver_frame_hand_ray", "handModel", value, sizeof value, &error);
+  if (error == vr::VRSettingsError_None && std::string(value) == "e42b") return "e42b";
+  return "stock";
+}
+
+void VrPanel::save_model(const std::string& model) {
+  if (!connected_) return;
+  vr::EVRSettingsError error = vr::VRSettingsError_None;
+  vr::VRSettings()->SetString("driver_frame_hand_ray", "handModel", model.c_str(), &error);
+  if (error != vr::VRSettingsError_None)
+    std::fprintf(stderr, "[VR] saving handModel: %s\n", vr::VRSettings()->GetSettingsErrorNameFromEnum(error));
+}
+
 bool VrPanel::dashboard_visible() const { return connected_ && vr::VROverlay()->IsDashboardVisible(); }
 
 bool VrPanel::create_outline_overlay(int slot) {
@@ -199,7 +240,93 @@ bool VrPanel::create_outline_overlay(int slot) {
   overlay->SetOverlayInputMethod(handle, vr::VROverlayInputMethod_None);
   overlay->SetOverlaySortOrder(handle, 200);
   overlay->SetOverlayFlag(handle, vr::VROverlayFlags_IsPremultiplied, true);
+  overlay->SetOverlayFlag(handle, vr::VROverlayFlags_NoBackside, true);
   outline_width_[slot] = 0;
+  if (slot < 2) outline_stereo_[slot] = false;
+  return true;
+}
+
+void VrPanel::set_outline_stereo(int hand, bool stereo) {
+  if (hand < 0 || hand > 1 || outline_[hand] == 0) return;
+  if (outline_stereo_[hand] == stereo) return;
+  vr::IVROverlay* overlay = vr::VROverlay();
+  overlay->SetOverlayFlag(outline_[hand], vr::VROverlayFlags_SideBySide_Parallel, stereo);
+  overlay->SetOverlayTexelAspect(outline_[hand], stereo ? stereo_texel_aspect_ : 1.0f);
+  outline_stereo_[hand] = stereo;
+}
+
+bool VrPanel::render_hands_3d(const fho::Packet& hands, const HandPoseRig rigs[2], HandStyle style, bool cutout,
+                              const float head_pose[3][4], const float eyes_pos[2][3], const Hand3DCameraFrame& camera,
+                              const CameraCutoutRig& rig, float elapsed_s) {
+  if (!connected_ || gpu_hand3d_failed_) return false;
+  std::string error;
+  if (!gpu_hand3d_.ready()) {
+    const char* env_cairo = std::getenv("FRAME_HAND_OUTLINE_CAIRO");
+    const char* env_2d = std::getenv("FRAME_HAND_OUTLINE_2D");
+    if ((env_cairo != nullptr && env_cairo[0] != '\0' && env_cairo[0] != '0') ||
+        (env_2d != nullptr && env_2d[0] != '\0' && env_2d[0] != '0')) {
+      gpu_hand3d_failed_ = true;
+      return false;
+    }
+    if (const char* env_aspect = std::getenv("FRAME_HAND_TEXEL_ASPECT"); env_aspect != nullptr && env_aspect[0] != '\0') {
+      const float parsed = std::strtof(env_aspect, nullptr);
+      if (std::isfinite(parsed) && parsed >= 0.25f && parsed <= 4.0f) stereo_texel_aspect_ = parsed;
+    }
+    stereo_height_to_width_ = 1.0f / stereo_texel_aspect_;
+    if (!gpu_hand3d_.create(vulkan_, rig, error)) {
+      std::fprintf(stderr, "[VR] hand3d: failed to create Vulkan 3D renderer (%s); falling back to 2D\n",
+                   error.c_str());
+      gpu_hand3d_failed_ = true;
+      return false;
+    }
+    std::fprintf(stderr, "[VR] hand3d: GPU-skinned stereo 3D renderer ready (%dx%d SBS, D16 depth, texelAspect=%.2f)\n",
+                 GpuHand3D::kTexWidth, GpuHand3D::kTexHeight, stereo_texel_aspect_);
+  }
+
+  Hand3DInput inputs[2] = {};
+  const bool use_paw = (!cutout && style == HandStyle::Paw);
+  const float pad_m = use_paw ? 0.052f : (cutout && camera.valid ? 0.036f : 0.028f);
+  for (int h = 0; h < 2; ++h) {
+    if (!hands.hands[h].valid || !rigs[h].valid) continue;
+    if (!create_outline_overlay(h)) return false;
+    set_outline_stereo(h, true);
+    inputs[h].visible = true;
+    inputs[h].overlay = outline_[h];
+    inputs[h].rig = &rigs[h];
+    inputs[h].placement = place_hand_quad_joints(hands.hands[h], eyes_pos, pad_m, stereo_height_to_width_);
+    inputs[h].half_x_m = 0.5f * inputs[h].placement.width_m;
+    inputs[h].half_y_m = 0.5f * inputs[h].placement.width_m * stereo_height_to_width_;
+    inputs[h].flags = hands.hands[h].flags;
+    inputs[h].hold = hands.hands[h].hold;
+    inputs[h].style = style;
+    inputs[h].cutout = cutout;
+  }
+
+  if (!gpu_hand3d_.render_frame(inputs, eyes_pos, head_pose, camera, elapsed_s, error)) {
+    std::fprintf(stderr, "[VR] hand3d render failed (%s); falling back to 2D\n", error.c_str());
+    gpu_hand3d_.destroy();
+    gpu_hand3d_failed_ = true;
+    for (int h = 0; h < 2; ++h) set_outline_stereo(h, false);
+    return false;
+  }
+
+  vr::IVROverlay* overlay = vr::VROverlay();
+  for (int h = 0; h < 2; ++h) {
+    if (!inputs[h].visible) {
+      hide_outline(h);
+      continue;
+    }
+    outline_has_image_[h] = true;
+    vr::HmdMatrix34_t m{};
+    for (int r = 0; r < 3; ++r)
+      for (int c = 0; c < 4; ++c) m.m[r][c] = inputs[h].placement.pose[r][c];
+    if (std::fabs(inputs[h].placement.width_m - outline_width_[h]) > 0.002f) {
+      overlay->SetOverlayWidthInMeters(outline_[h], inputs[h].placement.width_m);
+      outline_width_[h] = inputs[h].placement.width_m;
+    }
+    overlay->SetOverlayTransformAbsolute(outline_[h], vr::TrackingUniverseRawAndUncalibrated, &m);
+    if (!outline_shown_[h]) outline_shown_[h] = check("ShowOverlay(hand3d)", overlay->ShowOverlay(outline_[h]));
+  }
   return true;
 }
 
@@ -214,10 +341,12 @@ bool VrPanel::paint_outline(int hand, const OutlineLayout& layout, uint8_t flags
       std::fprintf(stderr, "[VR] outline: painted on the GPU (Vulkan, %d px)\n", layout.size);
     }
   }
-  if (error.empty() && create_outline_overlay(hand) &&
-      gpu_outline_.paint(hand, outline_[hand], layout, flags, mask, hold, error)) {
-    outline_has_image_[hand] = true;
-    return true;
+  if (error.empty() && create_outline_overlay(hand)) {
+    set_outline_stereo(hand, false);
+    if (gpu_outline_.paint(hand, outline_[hand], layout, flags, mask, hold, error)) {
+      outline_has_image_[hand] = true;
+      return true;
+    }
   }
   std::fprintf(stderr, "[VR] outline: not on the GPU (%s); painted with Cairo\n",
                error.empty() ? "no overlay" : error.c_str());
@@ -249,6 +378,7 @@ bool VrPanel::prepare_outline(int slot, const uint8_t* rgba, int size) {
 
 bool VrPanel::show_outline(int hand, const uint8_t* rgba, int size, const OutlinePlacement& placement) {
   if (!connected_ || hand < 0 || hand > 1 || !prepare_outline(hand, rgba, size)) return false;
+  set_outline_stereo(hand, false);
   vr::IVROverlay* overlay = vr::VROverlay();
   vr::HmdMatrix34_t m{};
   for (int r = 0; r < 3; ++r)
@@ -348,6 +478,17 @@ bool VrPanel::eye_poses(float head[3][4], float eyes[2][3][4]) const {
     }
   }
   logged_eyes_ = true;
+  return true;
+}
+
+bool VrPanel::head_pose_at_ns(int64_t target_ns, int64_t now_ns, float out[3][4]) const {
+  if (!connected_) return false;
+  const float dt_s = std::clamp(float(double(target_ns - now_ns) * 1e-9), -0.12f, 0.02f);
+  vr::TrackedDevicePose_t pose{};
+  vr::VRSystem()->GetDeviceToAbsoluteTrackingPose(vr::TrackingUniverseRawAndUncalibrated, dt_s, &pose, 1);
+  if (!pose.bPoseIsValid) return false;
+  for (int r = 0; r < 3; ++r)
+    for (int c = 0; c < 4; ++c) out[r][c] = pose.mDeviceToAbsoluteTracking.m[r][c];
   return true;
 }
 

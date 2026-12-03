@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
-project(frame_hand_tracking_panel LANGUAGES CXX)
+project(frame_hand_tracking_panel LANGUAGES C CXX)
 
+set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
@@ -29,13 +30,18 @@ add_executable(frame-hand-tracking-panel
   service.cpp
   hand_ui.cpp
   hand_outline.cpp
+  hand_mesh.cpp
+  camera_cutout.cpp
   gpu_outline.cpp
+  gpu_hand3d.cpp
   vr_panel.cpp
+  "${FCA_SOURCE_DIR}/native/client/fca_client.c"
   "${prompt}/doodle_assets.cpp"
   "${prompt}/doodle_style.cpp"
   "${prompt}/third_party/frameeyeosc/vk_texture.cpp")
 target_include_directories(frame-hand-tracking-panel PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../hand-ray/src" "${prompt}"
+  "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../hand-ray/src"
+  "${FCA_SOURCE_DIR}/native/include" "${FCA_SOURCE_DIR}/native/common" "${prompt}"
   "${prompt}/third_party/frameeyeosc" "${prompt}/third_party/openvr")
 target_link_directories(frame-hand-tracking-panel PRIVATE "${FCA_OPENVR_LIB_DIR}")
 target_link_libraries(frame-hand-tracking-panel PRIVATE PkgConfig::CAIRO PkgConfig::FREETYPE PkgConfig::VULKAN openvr_api)
@@ -48,3 +54,8 @@ set(_shaders "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
 set_source_files_properties(gpu_outline.cpp PROPERTIES
   COMPILE_DEFINITIONS "GPU_OUTLINE_SHADER_DIR=\"${_shaders}\""
   OBJECT_DEPENDS "${_shaders}/outline.vert.spv;${_shaders}/outline.frag.spv")
+set_source_files_properties(gpu_hand3d.cpp PROPERTIES
+  COMPILE_DEFINITIONS "GPU_OUTLINE_SHADER_DIR=\"${_shaders}\""
+  OBJECT_DEPENDS "${_shaders}/hand3d.vert.spv;${_shaders}/hand3d.frag.spv;${CMAKE_CURRENT_SOURCE_DIR}/assets/hand_meshes_data.h")
+set_source_files_properties(hand_mesh.cpp PROPERTIES
+  OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/hand_meshes_data.h")

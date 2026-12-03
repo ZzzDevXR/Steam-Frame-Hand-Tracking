@@ -32,16 +32,38 @@ def _config_frame(node):
     return T
 
 
+def cached_device_config_path():
+    from .geometry import config_dir
+    return config_dir() / 'device_config.json'
+
+
 def head_from_camera(device_config):
     data = json.loads(Path(device_config).read_text(encoding='utf-8')) if not isinstance(device_config, dict) else device_config
     return np.linalg.inv(_config_frame(data['head'])) @ _config_frame(data['cv']['cad_from_cal'])
 
 
-def head_from_camera_or_default(device_config):
+def head_from_camera_or_default(device_config, cache_path=None):
+    from .geometry import _atomic_write_if_changed
+    if isinstance(device_config, dict):
+        return head_from_camera(device_config), 'in-memory device config'
+    live = Path(device_config)
+    cache = Path(cache_path) if cache_path is not None else cached_device_config_path()
     try:
-        return head_from_camera(device_config), str(device_config)
+        raw_text = live.read_text(encoding='utf-8')
+        data = json.loads(raw_text)
+        mat = head_from_camera(data)
+        if str(live) == '/persist/device_config.json':
+            _atomic_write_if_changed(cache, raw_text)
+            return mat, f'{live} (live, cached to {cache})'
+        return mat, str(live)
     except (OSError, ValueError, KeyError, TypeError):
-        return head_from_camera(DEFAULT_DEVICE_CONFIG), 'built-in default (device config not readable)'
+        pass
+    if str(live) == '/persist/device_config.json':
+        try:
+            return head_from_camera(cache), f'{cache} (saved cache)'
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return head_from_camera(DEFAULT_DEVICE_CONFIG), 'built-in default (device config not readable)'
 
 
 def monotonic_raw_ns():
@@ -92,14 +114,12 @@ class PinchDetector:
             self.recent.pop(0)
         d = distance_m
         if not self.down:
-            if d < self.begin_m:
+            peak = max(x for _, x in self.recent)
+            closing = (d < self.begin_m or (d < self.close_max_m and peak - d >= self.drop_m)) and \
+                t_s - self.released >= self.refractory_s
+            self.closing_frames = self.closing_frames + 1 if closing else 0
+            if self.closing_frames >= self.begin_frames:
                 self._press(d)
-            else:
-                peak = max(x for _, x in self.recent)
-                closing = d < self.close_max_m and peak - d >= self.drop_m and t_s - self.released >= self.refractory_s
-                self.closing_frames = self.closing_frames + 1 if closing else 0
-                if self.closing_frames >= self.begin_frames:
-                    self._press(d)
         else:
             self.low = min(self.low, d)
             self.loose_since = (self.loose_since if self.loose_since is not None else t_s) if d > self.hold_max_m else None
@@ -159,10 +179,31 @@ def encode(capture_ns, sequence, hands, send_ns=None):
 
 
 def _quat_from_matrix(R):
-    w = math.sqrt(max(0.0, 1 + R[0][0] + R[1][1] + R[2][2])) / 2
-    x = math.copysign(math.sqrt(max(0.0, 1 + R[0][0] - R[1][1] - R[2][2])) / 2, R[2][1] - R[1][2])
-    y = math.copysign(math.sqrt(max(0.0, 1 - R[0][0] + R[1][1] - R[2][2])) / 2, R[0][2] - R[2][0])
-    z = math.copysign(math.sqrt(max(0.0, 1 - R[0][0] - R[1][1] + R[2][2])) / 2, R[1][0] - R[0][1])
+    tr = R[0][0] + R[1][1] + R[2][2]
+    if tr > 0.0:
+        s = math.sqrt(tr + 1.0) * 2.0
+        w = 0.25 * s
+        x = (R[2][1] - R[1][2]) / s
+        y = (R[0][2] - R[2][0]) / s
+        z = (R[1][0] - R[0][1]) / s
+    elif R[0][0] > R[1][1] and R[0][0] > R[2][2]:
+        s = math.sqrt(max(1e-12, 1.0 + R[0][0] - R[1][1] - R[2][2])) * 2.0
+        w = (R[2][1] - R[1][2]) / s
+        x = 0.25 * s
+        y = (R[0][1] + R[1][0]) / s
+        z = (R[0][2] + R[2][0]) / s
+    elif R[1][1] > R[2][2]:
+        s = math.sqrt(max(1e-12, 1.0 + R[1][1] - R[0][0] - R[2][2])) * 2.0
+        w = (R[0][2] - R[2][0]) / s
+        x = (R[0][1] + R[1][0]) / s
+        y = 0.25 * s
+        z = (R[1][2] + R[2][1]) / s
+    else:
+        s = math.sqrt(max(1e-12, 1.0 + R[2][2] - R[0][0] - R[1][1])) * 2.0
+        w = (R[1][0] - R[0][1]) / s
+        x = (R[0][2] + R[2][0]) / s
+        y = (R[1][2] + R[2][1]) / s
+        z = 0.25 * s
     n = math.sqrt(x * x + y * y + z * z + w * w)
     return [x / n, y / n, z / n, w / n]
 

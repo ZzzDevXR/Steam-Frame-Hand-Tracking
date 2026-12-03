@@ -8,13 +8,37 @@ import numpy as np
 
 from .camera_access import CameraAccessSource
 from .external_roi import controls as acquisition_controls
-from .geometry import load_rig
+from .geometry import load_rig_with_source
 from .hand_status import HandStatus, frame_status
 from .mercury import SHIPPED_GUARDS
 from .optimizer_controls import mercury_optimizer_controls, mercury_reset_signature
 
 CAMERA_ORDER = ['slam_left', 'slam_right', 'upper_left', 'upper_right']
 PAIRS = list(itertools.combinations(CAMERA_ORDER, 2))
+MODEL_CHOICES = ('stock', 'e42b')
+
+
+def model_file_path():
+    config_home = os.environ.get('XDG_CONFIG_HOME')
+    base = Path(config_home) if config_home else (Path.home() / '.config')
+    return base / 'frame-hand-tracking' / 'model'
+
+
+def read_model_choice(path):
+    try:
+        value = Path(path).read_text(encoding='utf-8').strip().lower()
+    except OSError:
+        return None
+    return value if value in MODEL_CHOICES else None
+
+
+def resolve_models_dir(model_name):
+    repo_root = Path(__file__).resolve().parents[2]
+    if model_name == 'e42b':
+        env_dir = os.environ.get('FHL_MERCURY_MODELS_E42B_DIR')
+        return Path(env_dir) if env_dir else (repo_root / 'models' / 'e42b-fp16')
+    env_dir = os.environ.get('FHL_MERCURY_MODELS_DIR')
+    return Path(env_dir) if env_dir else (repo_root / 'models' / 'fp16')
 
 
 class StatusFile:
@@ -25,22 +49,22 @@ class StatusFile:
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
 
-    def write(self, state, message, hands=0, rate=0., hand_status=('not_seen', 'not_seen')):
+    def write(self, state, message, hands=0, rate=0., hand_status=('not_seen', 'not_seen'), model='stock'):
         if self.path is None:
             return
         tmp = self.path.with_suffix('.tmp')
         tmp.write_text(json.dumps({'pid': os.getpid(), 'updated_unix': time.time(), 'state': state,
                                    'message': message, 'hands': hands, 'rate_hz': round(rate, 1),
-                                   'left': hand_status[0], 'right': hand_status[1]}),
+                                   'left': hand_status[0], 'right': hand_status[1], 'model': model}),
                        encoding='utf-8')
         os.replace(tmp, self.path)
 
-    def update(self, record, source, hand_status=('not_seen', 'not_seen')):
+    def update(self, record, source, hand_status=('not_seen', 'not_seen'), model='stock', force=False):
         status = record.get('status', '')
-        if status not in ('camera_source_wait', 'worker_error'):
+        if status not in ('camera_source_wait', 'worker_error', 'paused'):
             self.processed += 1
         now = time.monotonic()
-        if now - self.last_write < .5:
+        if not force and now - self.last_write < .5:
             return
         rate = self.processed / max(1e-3, now - self.window_start)
         self.last_write, self.window_start, self.processed = now, now, 0
@@ -48,10 +72,12 @@ class StatusFile:
             state, message = 'error', record.get('error', 'error')
         elif status == 'camera_source_wait':
             state, message = 'waiting', record.get('error', 'waiting for camera frames')
+        elif status == 'paused':
+            state, message = 'paused', 'paused'
         else:
             state, message = 'streaming', getattr(source, 'message', 'tracking')
         self.write(state, message, sum(1 for h in record.get('hands') or [] if h.get('valid', True)), rate,
-                   hand_status)
+                   hand_status, model=model)
 
 
 class RetryPending(Exception):
@@ -106,6 +132,8 @@ def load_controls(path, previous):
         raise ValueError('Unsupported control schema')
     if value.get('tracker') not in ('mercury', 'mercury_nview'):
         raise ValueError('Unknown tracker')
+    if value.get('model', 'stock') not in MODEL_CHOICES:
+        raise ValueError('Unknown model')
     for key, default in [('min_confidence', .3), ('smoothing', .2)]:
         number = value.get(key, default)
         if isinstance(number, bool) or not isinstance(number, (float, int)) or not np.isfinite(number) or \
@@ -135,30 +163,40 @@ def load_controls(path, previous):
     return value
 
 
-def run(controls_path, calibration, duration=60, fps=20, detector_orientation=0, live_max_age_ms=500.,
-        phase_filter='bright', hand_ray=None, device_config='/persist/device_config.json', pinch_min_confidence=0.):
+def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientation=0, live_max_age_ms=500.,
+        phase_filter='bright', hand_ray=None, device_config='/persist/device_config.json', pinch_min_confidence=0.,
+        fallback_calibration=None):
     controls = {'schema_version': 1, 'revision': 0, 'tracker': 'mercury_nview', 'pair_index': 0,
-                'cameras': {c: True for c in CAMERA_ORDER}, 'min_confidence': .5,
+                'cameras': {c: True for c in CAMERA_ORDER}, 'min_confidence': .5, 'model': 'stock',
                 'smoothing': .2, 'mercury_opt_smooth_factor': 2.0, 'mercury_optimize_hand_size': True,
                 'paused': False, 'detector_orientation_degrees': detector_orientation, 'phase_filter': phase_filter}
     controls_path = Path(controls_path)
     controls = load_controls(controls_path, controls)
-    source = CameraAccessSource(calibration, max_age_ms=live_max_age_ms,
+    model_path = model_file_path()
+    file_model = read_model_choice(model_path)
+    if file_model is not None:
+        controls = dict(controls, model=file_model)
+    active_model = controls.get('model', 'stock')
+    cameras, rig_source = load_rig_with_source(explicit_path=calibration, fallback_path=fallback_calibration)
+    print(f'camera rig: {rig_source}', flush=True)
+    source = CameraAccessSource(cameras, max_age_ms=live_max_age_ms,
                                 min_mean=0. if controls.get('phase_filter', phase_filter) == 'raw' else 10.)
-    cameras = load_rig(calibration)
     from .hand_interaction import head_from_camera_or_default
     guard_head_from_camera = head_from_camera_or_default(device_config)[0]
     hand_ray_sender = None
     if hand_ray is not None:
-        from .hand_interaction import HandRaySender, head_from_camera
-        device_config, pinch_begin_m, pinch_end_m = hand_ray
-        hand_ray_sender = HandRaySender(head_from_camera(device_config), pinch_begin_m, pinch_end_m,
+        from .hand_interaction import HandRaySender
+        ray_device_config, pinch_begin_m, pinch_end_m = hand_ray
+        ray_head_from_camera, ray_source = head_from_camera_or_default(ray_device_config)
+        print(f'hand-ray device config: {ray_source}', flush=True)
+        hand_ray_sender = HandRaySender(ray_head_from_camera, pinch_begin_m, pinch_end_m,
                                         min_confidence=pinch_min_confidence)
     backend, last_config, was_paused = None, None, False
     started, next_frame = time.monotonic(), time.monotonic()
     status_file = StatusFile()
-    status_file.write('starting', 'starting')
+    status_file.write('starting', 'starting', model=active_model)
     stamp = controls_stamp(controls_path)
+    model_stamp = controls_stamp(model_path)
     hand_status = (HandStatus(), HandStatus())
     errors, retry_delay, retry_at = ErrorLog(), 0., 0.
 
@@ -171,11 +209,13 @@ def run(controls_path, calibration, duration=60, fps=20, detector_orientation=0,
 
     while time.monotonic() - started < duration:
         now = time.monotonic()
-        if now < next_frame:
-            time.sleep(min(next_frame - now, .05))
-            continue
-        next_frame = max(next_frame + 1 / fps, now)
+        if fps > 0:
+            if now < next_frame:
+                time.sleep(min(next_frame - now, .05))
+                continue
+            next_frame = max(next_frame + 1 / fps, now)
         record = {'hands': []}
+        force_status = False
         try:
             new_stamp = controls_stamp(controls_path)
             controls_changed = new_stamp != stamp
@@ -184,54 +224,70 @@ def run(controls_path, calibration, duration=60, fps=20, detector_orientation=0,
                 if loaded is not controls:
                     stamp = new_stamp
                 controls = loaded
-            if now < retry_at and not controls_changed:
+            new_model_stamp = controls_stamp(model_path)
+            model_changed = new_model_stamp != model_stamp
+            if model_changed:
+                model_stamp = new_model_stamp
+                choice = read_model_choice(model_path)
+                if choice is not None:
+                    controls = dict(controls, model=choice)
+            if now < retry_at and not (controls_changed or model_changed):
                 raise RetryPending(errors.message)
+            active_model = controls.get('model', 'stock')
             orientation = int(controls.get('detector_orientation_degrees', detector_orientation))
             native_parameters = mercury_optimizer_controls(controls)
             for camera in cameras.values():
                 camera['mercury_camera_orientation_degrees'] = orientation
             selected = [c for c in CAMERA_ORDER if controls.get('cameras', {}).get(c, False)]
-            if controls.get('paused'):
+            if controls.get('paused') or len(selected) < 2:
                 if not was_paused and backend is not None:
                     backend.reset()
+                force_status = not was_paused
                 was_paused = True
-                continue
-            was_paused = False
-            if len(selected) < 2:
-                continue
-            requested_phase = controls.get('phase_filter', phase_filter)
-            source.min_mean = 0. if requested_phase == 'raw' else 10.
-            pairs = [p for p in PAIRS if set(p).issubset(selected)] if len(selected) > 2 else [tuple(selected)]
-            config = (controls['tracker'], tuple(selected), int(controls.get('pair_index', 0)),
-                      float(controls['min_confidence']), orientation, mercury_reset_signature(controls),
-                      requested_phase, tuple(sorted(acquisition_controls(controls).items())),
-                      tuple(sorted(controls.get('nview_parameters', {}).items()))
-                      if controls['tracker'] == 'mercury_nview' else None,
-                      tuple(sorted(controls.get('mercury_parameters', {}).items())))
-            guards = {**SHIPPED_GUARDS, **{k: float(v) for k, v in controls.get('mercury_parameters', {}).items()}}
-            if config != last_config:
-                if backend is not None:
-                    backend.close()
-                backend = None
-                if controls['tracker'] == 'mercury_nview':
-                    from .mercury_nview import NViewBackend, DEFAULT_VIEWS
-                    backend = NViewBackend(cameras=cameras, views=[c for c in DEFAULT_VIEWS if c in selected],
-                                           external_roi=acquisition_controls(controls),
-                                           parameters={'min_detection_confidence': float(controls['min_confidence']),
-                                                       **native_parameters, **guards,
-                                                       **{k: float(v) for k, v in controls.get('nview_parameters', {}).items()}},
-                                           head_from_reference=guard_head_from_camera)
-                else:
-                    from .mercury import MercuryBackend
-                    backend = MercuryBackend(camera_pairs=pairs, cameras=cameras,
-                                             external_roi=acquisition_controls(controls),
-                                             parameters={'min_detection_confidence': float(controls['min_confidence']),
-                                                         **native_parameters, **guards},
-                                             head_from_reference=guard_head_from_camera)
-                last_config = config
-            source_stamp, images = source.read(selected)
-            record.update(backend.process(images, cameras, source_stamp))
-            record['source_timestamp_ns'] = source_stamp
+                record.update(status='paused', hands=[])
+                time.sleep(.05)
+            else:
+                was_paused = False
+                requested_phase = controls.get('phase_filter', phase_filter)
+                source.min_mean = 0. if requested_phase == 'raw' else 10.
+                pairs = [p for p in PAIRS if set(p).issubset(selected)] if len(selected) > 2 else [tuple(selected)]
+                models_dir = resolve_models_dir(active_model)
+                config = (controls['tracker'], tuple(selected), int(controls.get('pair_index', 0)),
+                          float(controls['min_confidence']), orientation, mercury_reset_signature(controls),
+                          requested_phase, tuple(sorted(acquisition_controls(controls).items())),
+                          tuple(sorted(controls.get('nview_parameters', {}).items()))
+                          if controls['tracker'] == 'mercury_nview' else None,
+                          tuple(sorted(controls.get('mercury_parameters', {}).items())),
+                          active_model, str(models_dir))
+                guards = {**SHIPPED_GUARDS, **{k: float(v) for k, v in controls.get('mercury_parameters', {}).items()}}
+                if config != last_config:
+                    if backend is not None:
+                        status_file.write('starting', f'loading {active_model} model', model=active_model)
+                        backend.close()
+                    backend = None
+                    print(f'loading tracker={controls["tracker"]} model={active_model} ({models_dir})', flush=True)
+                    if controls['tracker'] == 'mercury_nview':
+                        from .mercury_nview import NViewBackend, DEFAULT_VIEWS
+                        backend = NViewBackend(cameras=cameras, views=[c for c in DEFAULT_VIEWS if c in selected],
+                                               models_dir=models_dir,
+                                               external_roi=acquisition_controls(controls),
+                                               parameters={'min_detection_confidence': float(controls['min_confidence']),
+                                                           **native_parameters, **guards,
+                                                           **{k: float(v) for k, v in controls.get('nview_parameters', {}).items()}},
+                                               head_from_reference=guard_head_from_camera)
+                    else:
+                        from .mercury import MercuryBackend
+                        backend = MercuryBackend(camera_pairs=pairs, cameras=cameras,
+                                                 models_dir=models_dir,
+                                                 external_roi=acquisition_controls(controls),
+                                                 parameters={'min_detection_confidence': float(controls['min_confidence']),
+                                                             **native_parameters, **guards},
+                                                 head_from_reference=guard_head_from_camera)
+                    last_config = config
+                    force_status = True
+                source_stamp, images = source.read(selected)
+                record.update(backend.process(images, cameras, source_stamp))
+                record['source_timestamp_ns'] = source_stamp
         except RetryPending as pending:
             record.update(status='worker_error', error=str(pending), hands=[])
         except TimeoutError as error:
@@ -260,20 +316,24 @@ def run(controls_path, calibration, duration=60, fps=20, detector_orientation=0,
         frame_now = time.monotonic()
         shown = [hand_status[side].update('too_dark' if too_dark else frame_status(hands[side], qualities[side]),
                                           frame_now) for side in (0, 1)]
-        status_file.update(record, source, shown)
+        status_file.update(record, source, shown, model=active_model, force=force_status)
     if backend is not None:
         backend.close()
     source.close()
-    status_file.write('stopped', 'stopped')
+    status_file.write('stopped', 'stopped', model=active_model)
 
 
 def main():
     p = argparse.ArgumentParser(
         description='Hand tracking worker: Frame Camera Access -> Mercury -> frame_hand_ray SteamVR driver.')
-    p.add_argument('--calibration', required=True, help='camera rig JSON (calibration/estimated-calibration.json)')
+    p.add_argument('--calibration', default='auto',
+                   help='camera rig JSON, or "auto" to load live /persist/xrservice.json -> saved cache -> fallback')
+    p.add_argument('--fallback-calibration', default=None,
+                   help='estimated calibration JSON used only if live /persist and saved cache are unavailable')
     p.add_argument('--control', required=True, help='settings JSON, re-read when it changes (run.sh writes it)')
     p.add_argument('--duration', type=float, default=60)
-    p.add_argument('--fps', type=float, default=20)
+    p.add_argument('--fps', type=float, default=0,
+                   help='Optional rate limit in Hz (0 = paced directly by camera frames)')
     p.add_argument('--detector-orientation', choices=[0, 90, 180, 270], type=int, default=0)
     p.add_argument('--live-max-age-ms', type=float, default=500.)
     p.add_argument('--phase-filter', choices=['bright', 'raw'], default='bright',
@@ -294,14 +354,15 @@ def main():
         p.error('pinch thresholds need 0 < begin < end <= 0.2 m')
     if not np.isfinite(a.pinch_min_confidence) or not 0 <= a.pinch_min_confidence <= 1:
         p.error('pinch-min-confidence must be within 0..1')
-    if not np.isfinite(a.fps) or not np.isfinite(a.duration) or a.fps <= 0 or a.duration <= 0:
-        p.error('fps and duration must be finite and positive')
+    if not np.isfinite(a.fps) or not np.isfinite(a.duration) or a.fps < 0 or a.duration <= 0:
+        p.error('fps must be finite and >= 0, duration must be finite and positive')
     if not np.isfinite(a.live_max_age_ms) or not 0 < a.live_max_age_ms <= 2000:
         p.error('live-max-age-ms must be finite and in (0,2000]')
     try:
         run(a.control, a.calibration, a.duration, a.fps, a.detector_orientation, a.live_max_age_ms, a.phase_filter,
             hand_ray=(a.device_config, a.pinch_begin_m, a.pinch_end_m) if a.hand_ray else None,
-            device_config=a.device_config, pinch_min_confidence=a.pinch_min_confidence)
+            device_config=a.device_config, pinch_min_confidence=a.pinch_min_confidence,
+            fallback_calibration=a.fallback_calibration)
     except Exception as error:
         raise SystemExit(f'{type(error).__name__}: {error}') from error
 

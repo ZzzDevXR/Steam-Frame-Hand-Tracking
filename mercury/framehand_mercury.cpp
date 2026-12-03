@@ -28,6 +28,21 @@ struct Tracker {
   ~Tracker() { t_ht_sync_destroy(&sync); }
 };
 bool orientation_valid(int value) { return value == 0 || value == 90 || value == 180 || value == 270; }
+void noop_frame_destroy(struct xrt_frame*) {}
+xrt_frame wrap_l8_frame(const uint8_t* data, uint32_t width, uint32_t height, uint32_t stride, int64_t timestamp) {
+  xrt_frame frame{};
+  frame.reference.count = 1;
+  frame.destroy = noop_frame_destroy;
+  frame.format = XRT_FORMAT_L8;
+  frame.width = width;
+  frame.height = height;
+  frame.stride = stride;
+  frame.size = size_t(stride) * height;
+  frame.data = const_cast<uint8_t*>(data);
+  frame.timestamp = timestamp;
+  frame.source_timestamp = timestamp;
+  return frame;
+}
 }  // namespace
 extern "C" {
 uint32_t fhm_abi_version() { return 1; }
@@ -305,20 +320,16 @@ int fhm_process(void* handle, const uint8_t* first, uint32_t first_stride, const
     error = "Image stride is too small";
     return -1;
   }
-  xrt_frame* frames[2] = {nullptr, nullptr};
   try {
-    const uint8_t* sources[] = {first, second};
-    uint32_t strides[] = {first_stride, second_stride};
-    for (int i = 0; i < 2; ++i) {
-      u_frame_create_one_off(XRT_FORMAT_L8, owner.width, owner.height, &frames[i]);
-      if (!frames[i]) throw std::runtime_error("Frame allocation failed");
-      frames[i]->timestamp = frames[i]->source_timestamp = timestamp;
-      for (uint32_t y = 0; y < owner.height; ++y)
-        std::memcpy(frames[i]->data + y * frames[i]->stride, sources[i] + y * strides[i], owner.width);
-    }
+    xrt_frame storage[2] = {
+        wrap_l8_frame(first, owner.width, owner.height, first_stride, timestamp),
+        wrap_l8_frame(second, owner.width, owner.height, second_stride, timestamp),
+    };
     xrt_hand_joint_set hands[2]{};
     std::memset(out, 0, sizeof(*out));
-    t_ht_sync_process(owner.sync, frames[0], frames[1], &hands[0], &hands[1], &out->timestamp_ns);
+    t_ht_sync_process(owner.sync, &storage[0], &storage[1], &hands[0], &hands[1], &out->timestamp_ns);
+    auto& hgt = HandTracking::fromC(owner.sync);
+    for (int v = 0; v < 2; ++v) hgt.views[v].run_model_on_this = cv::Mat();
     for (int h = 0; h < 2; ++h) {
       out->hands[h].active = hands[h].is_active;
       for (int j = 0; j < 26; ++j) {
@@ -335,13 +346,44 @@ int fhm_process(void* handle, const uint8_t* first, uint32_t first_stride, const
         joint.relation_flags = native.relation.relation_flags;
       }
     }
-    for (auto& frame : frames) xrt_frame_reference(&frame, nullptr);
     return 0;
   } catch (const std::exception& e) {
-    for (auto& frame : frames) xrt_frame_reference(&frame, nullptr);
     error = e.what();
     return -1;
   }
+}
+int fhm_reset(void* handle) {
+  error.clear();
+  if (!handle) {
+    error = "Null handle";
+    return -1;
+  }
+  auto& hgt = HandTracking::fromC(static_cast<Tracker*>(handle)->sync);
+  for (int h = 0; h < 2; ++h) {
+    hgt.last_frame_hand_detected[h] = false;
+    hgt.this_frame_hand_detected[h] = false;
+    hgt.hand_tracked_for_num_frames[h] = 0;
+    hgt.history_hands[h].clear();
+    hgt.fhl_rejection_stage[h] = 0;
+    hgt.fhl_optimizer_ran[h] = false;
+    hgt.fhl_reprojection_error[h] = -1.0f;
+    hgt.fhl_acquisition_confidence[h] = 0.0f;
+    for (int v = 0; v < xrt::tracking::hand::mercury::kMaxViews; ++v) {
+      hgt.views[v].regions_of_interest_this_frame[h].found = false;
+      hgt.view_active_frames[h][v] = 0;
+      hgt.fhl_view_used[h][v] = false;
+      hgt.fhl_keypoint_ran[h][v] = false;
+      hgt.fhl_is_hand[h][v] = -1.0f;
+    }
+  }
+  hgt.history_timestamps.clear();
+  for (int v = 0; v < xrt::tracking::hand::mercury::kMaxViews; ++v) {
+    for (int r = 0; r < HandTracking::kRejectedRegions; ++r) hgt.rejected_regions[v][r].until_ns = 0;
+  }
+  hgt.detector_saw_new_hand = false;
+  hgt.frames_since_detector = 0;
+  hgt.frames_since_loss = 1 << 30;
+  return 0;
 }
 void fhm_destroy(void* handle) { delete static_cast<Tracker*>(handle); }
 
@@ -444,18 +486,18 @@ int fhm_process_n(void* handle, const uint8_t* const* images, const uint32_t* st
       return -1;
     }
   }
-  xrt_frame* frames[FHM_MAX_VIEWS] = {};
   try {
+    xrt_frame storage[FHM_MAX_VIEWS] = {};
+    xrt_frame* frames[FHM_MAX_VIEWS] = {};
     for (int v = 0; v < n; ++v) {
-      u_frame_create_one_off(XRT_FORMAT_L8, owner.widths[v], owner.heights[v], &frames[v]);
-      if (!frames[v]) throw std::runtime_error("Frame allocation failed");
-      frames[v]->timestamp = frames[v]->source_timestamp = timestamp;
-      for (uint32_t y = 0; y < owner.heights[v]; ++y)
-        std::memcpy(frames[v]->data + y * frames[v]->stride, images[v] + y * strides[v], owner.widths[v]);
+      storage[v] = wrap_l8_frame(images[v], owner.widths[v], owner.heights[v], strides[v], timestamp);
+      frames[v] = &storage[v];
     }
     xrt_hand_joint_set hands[2]{};
     std::memset(out, 0, sizeof(*out));
-    HandTracking::fromC(owner.sync).processViews(frames, &hands[0], &hands[1], &out->timestamp_ns);
+    auto& hgt = HandTracking::fromC(owner.sync);
+    hgt.processViews(frames, &hands[0], &hands[1], &out->timestamp_ns);
+    for (int v = 0; v < n; ++v) hgt.views[v].run_model_on_this = cv::Mat();
     for (int h = 0; h < 2; ++h) {
       out->hands[h].active = hands[h].is_active;
       for (int j = 0; j < 26; ++j) {
@@ -472,10 +514,8 @@ int fhm_process_n(void* handle, const uint8_t* const* images, const uint32_t* st
         joint.relation_flags = native.relation.relation_flags;
       }
     }
-    for (auto& frame : frames) xrt_frame_reference(&frame, nullptr);
     return 0;
   } catch (const std::exception& e) {
-    for (auto& frame : frames) xrt_frame_reference(&frame, nullptr);
     error = e.what();
     return -1;
   }

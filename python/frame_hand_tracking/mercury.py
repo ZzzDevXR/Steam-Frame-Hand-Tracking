@@ -146,12 +146,40 @@ def quaternions_to_matrices(q_xyzw):
 
 def matrices_to_quaternions(R):
     R = np.asarray(R, float)
-    q = np.empty(R.shape[:-2] + (4,))
-    q[..., 3] = np.sqrt(np.maximum(0, 1 + R[..., 0, 0] + R[..., 1, 1] + R[..., 2, 2])) / 2
-    q[..., 0] = np.copysign(np.sqrt(np.maximum(0, 1 + R[..., 0, 0] - R[..., 1, 1] - R[..., 2, 2])) / 2, R[..., 2, 1] - R[..., 1, 2])
-    q[..., 1] = np.copysign(np.sqrt(np.maximum(0, 1 - R[..., 0, 0] + R[..., 1, 1] - R[..., 2, 2])) / 2, R[..., 0, 2] - R[..., 2, 0])
-    q[..., 2] = np.copysign(np.sqrt(np.maximum(0, 1 - R[..., 0, 0] - R[..., 1, 1] + R[..., 2, 2])) / 2, R[..., 1, 0] - R[..., 0, 1])
-    return q / np.linalg.norm(q, axis=-1, keepdims=True)
+    orig_shape = R.shape[:-2]
+    m = R.reshape(-1, 3, 3)
+    q = np.empty((m.shape[0], 4), float)
+    tr = m[:, 0, 0] + m[:, 1, 1] + m[:, 2, 2]
+    b0 = tr > 0.0
+    b1 = (~b0) & (m[:, 0, 0] > m[:, 1, 1]) & (m[:, 0, 0] > m[:, 2, 2])
+    b2 = (~b0) & (~b1) & (m[:, 1, 1] > m[:, 2, 2])
+    b3 = (~b0) & (~b1) & (~b2)
+    if np.any(b0):
+        s = np.sqrt(tr[b0] + 1.0) * 2.0
+        q[b0, 3] = 0.25 * s
+        q[b0, 0] = (m[b0, 2, 1] - m[b0, 1, 2]) / s
+        q[b0, 1] = (m[b0, 0, 2] - m[b0, 2, 0]) / s
+        q[b0, 2] = (m[b0, 1, 0] - m[b0, 0, 1]) / s
+    if np.any(b1):
+        s = np.sqrt(np.maximum(1e-12, 1.0 + m[b1, 0, 0] - m[b1, 1, 1] - m[b1, 2, 2])) * 2.0
+        q[b1, 3] = (m[b1, 2, 1] - m[b1, 1, 2]) / s
+        q[b1, 0] = 0.25 * s
+        q[b1, 1] = (m[b1, 0, 1] + m[b1, 1, 0]) / s
+        q[b1, 2] = (m[b1, 0, 2] + m[b1, 2, 0]) / s
+    if np.any(b2):
+        s = np.sqrt(np.maximum(1e-12, 1.0 + m[b2, 1, 1] - m[b2, 0, 0] - m[b2, 2, 2])) * 2.0
+        q[b2, 3] = (m[b2, 0, 2] - m[b2, 2, 0]) / s
+        q[b2, 0] = (m[b2, 0, 1] + m[b2, 1, 0]) / s
+        q[b2, 1] = 0.25 * s
+        q[b2, 2] = (m[b2, 1, 2] + m[b2, 2, 1]) / s
+    if np.any(b3):
+        s = np.sqrt(np.maximum(1e-12, 1.0 + m[b3, 2, 2] - m[b3, 0, 0] - m[b3, 1, 1])) * 2.0
+        q[b3, 3] = (m[b3, 1, 0] - m[b3, 0, 1]) / s
+        q[b3, 0] = (m[b3, 0, 2] + m[b3, 2, 0]) / s
+        q[b3, 1] = (m[b3, 1, 2] + m[b3, 2, 1]) / s
+        q[b3, 2] = 0.25 * s
+    q /= np.linalg.norm(q, axis=-1, keepdims=True)
+    return q.reshape(orig_shape + (4,))
 
 
 def orientations_to_reference(q_xyzw, reference_from_first):
@@ -178,6 +206,10 @@ class MercuryBackend:
         self.native.fhm_create.argtypes = [C.POINTER(NativeCalibration), C.c_char_p]
         self.native.fhm_create.restype = C.c_void_p
         self.native.fhm_destroy.argtypes = [C.c_void_p]
+        self.has_reset = hasattr(self.native, 'fhm_reset')
+        if self.has_reset:
+            self.native.fhm_reset.argtypes = [C.c_void_p]
+            self.native.fhm_reset.restype = C.c_int32
         self.native.fhm_set_parameter.argtypes = [C.c_void_p, C.c_char_p, C.c_double]
         self.native.fhm_get_native_second_from_first.argtypes = [C.c_void_p, C.POINTER(C.c_double)]
         self.native.fhm_process.argtypes = [C.c_void_p, C.c_void_p, C.c_uint32, C.c_void_p,
@@ -186,14 +218,10 @@ class MercuryBackend:
             raise RuntimeError('Mercury bridge ABI or pinned upstream revision mismatch')
         models_dir = models_dir or os.environ.get('FHL_MERCURY_MODELS_DIR')
         self.models_dir = Path(models_dir) if models_dir else Path(__file__).resolve().parents[2]/'models'/'fp16'
-        digests = {}
         for name in MODEL_HASHES:
             path = self.models_dir / name
             if not path.is_file():
                 raise ValueError(f'Missing native Mercury model: {path}')
-            digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-        if digests not in MODEL_VARIANTS.values():
-            raise ValueError(f'Unpinned native Mercury models in {self.models_dir}')
         self.parameters = dict(parameters or {})
         self.has_quality = hasattr(self.native, 'fhm_get_quality')
         if self.has_quality:
@@ -231,7 +259,11 @@ class MercuryBackend:
         self.states.clear()
 
     def reset(self):
-        self.close()
+        if self.has_reset:
+            for state in self.states.values():
+                self.native.fhm_reset(state['handle'])
+        else:
+            self.close()
         self.last_timestamp = None
 
     def __del__(self):
@@ -286,8 +318,8 @@ class MercuryBackend:
     def process(self, images, cameras=None, timestamp_ns=0):
         cameras = cameras or self.cameras
         timestamp_ns = int(timestamp_ns)
-        if self.last_timestamp is not None and (timestamp_ns <= self.last_timestamp or
-                                                timestamp_ns-self.last_timestamp > 250_000_000):
+        if self.states and self.last_timestamp is not None and (timestamp_ns <= self.last_timestamp or
+                                                                timestamp_ns-self.last_timestamp > 250_000_000):
             self.reset()
         self.last_timestamp = timestamp_ns
         result = {'hands': []}

@@ -14,18 +14,21 @@ enum class HandPose { None, Point, System };
 enum class PinchUse { None, Click, System, Ignored, NotPointing };
 
 struct PoseParams {
-  double system_enter_deg = 40, system_exit_deg = 60;
-  double system_view_enter_deg = 45, system_view_exit_deg = 55;
-  double system_open_curl = 0.8;
-  double system_stay_curl = 0.7;
+  bool system_enabled = true;
+  double system_enter_deg = 30, system_exit_deg = 42;
+  double system_view_enter_deg = 42, system_view_exit_deg = 52;
+  double system_open_curl = 0.85;
+  double system_stay_curl = 0.72;
   double system_arm_s = 0.25;
   double system_hold_s = 5.0, system_tap_s = 0.2;
   double system_grace_s = 0.25;
-  double point_min_palm_deg = 50;
-  double point_min_distance_m = 0.2;
-  double point_max_drop_m = 0.5;
-  double point_max_down_deg = 40;
-  double point_show_s = 0.1, point_hide_s = 0.35;
+  double point_min_palm_deg = 35;
+  double point_palm_hyst_deg = 7;
+  double point_min_distance_m = 0.15;
+  double point_max_drop_m = 0.55;
+  double point_max_down_deg = 55;
+  double point_down_hyst_deg = 7;
+  double point_show_s = 0.05, point_hide_s = 0.35;
   double turn_ignore_deg = 25, turn_window_s = 0.3;
   double reset_gap_s = 0.3;
 };
@@ -52,14 +55,22 @@ class HandPoseTracker {
     last_ns_ = t_ns;
     const double to_eyes = palm_to_eyes_deg(joints), off_view = palm_off_view_deg(joints);
     const double curl = finger_curl(joints);
+    const bool in_sys_hyst = facing_ && (pose_ == HandPose::System || double(t_ns - facing_since_) * 1e-9 >= 0.1);
     const bool facing =
-        facing_ ? to_eyes < p.system_exit_deg && off_view < p.system_view_exit_deg && curl > p.system_stay_curl
-                : to_eyes < p.system_enter_deg && off_view < p.system_view_enter_deg && curl > p.system_open_curl;
+        p.system_enabled &&
+        (in_sys_hyst ? to_eyes < p.system_exit_deg && off_view < p.system_view_exit_deg && curl > p.system_stay_curl
+                     : to_eyes < p.system_enter_deg && off_view < p.system_view_enter_deg && curl > p.system_open_curl);
     if (facing && !facing_) facing_since_ = t_ns;
     facing_ = facing;
     const Vec3 palm = joints[kPalm].p;
-    const bool point_ok = !facing && to_eyes > p.point_min_palm_deg && norm(palm) > p.point_min_distance_m &&
-                          palm.y > -p.point_max_drop_m && ray_pitch_deg > -p.point_max_down_deg;
+    const bool was_pointing = pose_ == HandPose::Point;
+    const double palm_stay_min = std::max(0.0, p.point_min_palm_deg - p.point_palm_hyst_deg);
+    const double palm_min = was_pointing ? palm_stay_min : p.point_min_palm_deg;
+    const double min_dist = was_pointing ? std::max(0.05, p.point_min_distance_m - 0.03) : p.point_min_distance_m;
+    const double max_drop = was_pointing ? p.point_max_drop_m + 0.05 : p.point_max_drop_m;
+    const double max_down = was_pointing ? p.point_max_down_deg + p.point_down_hyst_deg : p.point_max_down_deg;
+    const bool point_ok = !facing && to_eyes > palm_min && norm(palm) > min_dist &&
+                          palm.y > -max_drop && ray_pitch_deg > -max_down;
     if (point_ok != point_ok_) point_changed_ = t_ns;
     point_ok_ = point_ok;
     angles_.emplace_back(t_ns, to_eyes);
@@ -72,7 +83,7 @@ class HandPoseTracker {
         use_ = PinchUse::System;
       else if (turning)
         use_ = PinchUse::Ignored;
-      else if (pose_ == HandPose::Point && to_eyes > p.point_min_palm_deg)
+      else if (pose_ == HandPose::Point && to_eyes > palm_stay_min)
         use_ = PinchUse::Click;
       else
         use_ = PinchUse::NotPointing;
@@ -99,7 +110,7 @@ class HandPoseTracker {
     pinch_ = pinch;
     ray_pitch_deg_ = ray_pitch_deg;
     palm_ = palm;
-    if (pinch) return pose_;
+    if (pinch && pose_ != HandPose::None) return pose_;
 
     const double facing_s = facing ? double(t_ns - facing_since_) * 1e-9 : 0;
     const double steady_s = double(t_ns - point_changed_) * 1e-9;
@@ -135,8 +146,8 @@ class HandPoseTracker {
 };
 
 struct IntentParams {
-  double enter_deg = 30, exit_deg = 45;
-  double show_s = 0.15, hide_s = 0.6;
+  double enter_deg = 42, exit_deg = 58;
+  double show_s = 0.08, hide_s = 0.6;
 };
 class RayIntent {
  public:

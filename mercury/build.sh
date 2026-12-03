@@ -72,7 +72,7 @@ lib=$root/build/lib
 if [ $stock = 1 ]; then lib=$root/build/lib-stock; fi
 mkdir -p "$lib"
 cp "$work/build/libframehand_mercury_v10.so" "$lib/"
-cp "$ort_lib" "$lib/libonnxruntime.so.1.22.1"
+[ "$ort_lib" -ef "$lib/libonnxruntime.so.1.22.1" ] || cp "$ort_lib" "$lib/libonnxruntime.so.1.22.1"
 ln -sf libonnxruntime.so.1.22.1 "$lib/libonnxruntime.so.1"
 cp -P "$opencv"/lib/libopencv_core.so* "$opencv"/lib/libopencv_imgproc.so* "$lib/"
 nm -D --defined-only "$lib/libframehand_mercury_v10.so" | grep -q ' T fhm_process$' || { echo 'fhm_process not exported' >&2; exit 1; }

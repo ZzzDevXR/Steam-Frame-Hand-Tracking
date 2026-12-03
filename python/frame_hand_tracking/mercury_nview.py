@@ -38,6 +38,10 @@ class NViewBackend:
         n.fhm_set_detector_transform_n.argtypes = [C.c_void_p, C.c_int, C.POINTER(C.c_float), C.POINTER(C.c_float), C.c_int]
         n.fhm_set_crop_twists_n.argtypes = [C.c_void_p, C.c_int, C.POINTER(C.c_float)]
         n.fhm_destroy.argtypes = [C.c_void_p]
+        self.has_reset = hasattr(n, 'fhm_reset')
+        if self.has_reset:
+            n.fhm_reset.argtypes = [C.c_void_p]
+            n.fhm_reset.restype = C.c_int32
         self.models_dir = Path(models_dir or os.environ['FHL_MERCURY_MODELS_DIR'])
         self.cameras = cameras
         self.parameters = dict(parameters or {})
@@ -112,7 +116,10 @@ class NViewBackend:
         self.handle = None
 
     def reset(self):
-        self.close()
+        if self.handle and self.has_reset:
+            self.native.fhm_reset(self.handle)
+        else:
+            self.close()
         self.last_timestamp = None
 
     def __del__(self):
@@ -121,12 +128,13 @@ class NViewBackend:
     def process(self, images, cameras=None, timestamp_ns=0):
         cameras = cameras or self.cameras
         timestamp_ns = int(timestamp_ns)
-        if self.last_timestamp is not None and (timestamp_ns <= self.last_timestamp or
-                                                timestamp_ns - self.last_timestamp > 250_000_000):
+        if self.handle is not None and self.last_timestamp is not None and (
+                timestamp_ns <= self.last_timestamp or timestamp_ns - self.last_timestamp > 250_000_000):
             self.reset()
         self.last_timestamp = timestamp_ns
         result = {'hands': []}
-        if any(mean_brightness(images[c]) < self.min_image_mean for c in self.views[:1]):
+        bright_views = sum(mean_brightness(images[c]) >= self.min_image_mean for c in self.views)
+        if bright_views < min(2, len(self.views)):
             result['status'] = 'low_image_mean'
             return result
         if self.handle is None:

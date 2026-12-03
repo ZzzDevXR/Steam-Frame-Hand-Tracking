@@ -8,8 +8,10 @@ __pycache__/
 *.pyc
 
 /models/fp16/
+/models/e42b-fp16/
 
 /calibration/frame-camera-rig.json
 .idea/
 .DS_Store
 /dist/
+*.blend1

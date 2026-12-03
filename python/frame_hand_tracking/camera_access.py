@@ -87,7 +87,11 @@ class CameraAccessSource:
         self.buffers, self.cameras = {}, {}
         self.state = 'starting'
         self.message = 'connecting to the camera access service'
-        calibration_cameras = {c['id']: c for c in json.loads(Path(calibration).read_text())['cameras']}
+        if isinstance(calibration, dict):
+            calibration_cameras = calibration
+        else:
+            from .geometry import load_rig
+            calibration_cameras = load_rig(calibration)
         for name in ORDER:
             cal = calibration_cameras.get(name)
             if cal is None or (cal['width'], cal['height']) != SIZES[name]:
@@ -127,12 +131,15 @@ class CameraAccessSource:
         self.client, self.cameras = client, cameras
         self.buffers = {n: np.empty((cameras[n].height, cameras[n].width), np.uint8) for n in ORDER}
         self.last_set = 0
+        self.last_sof = 0
         self.state, self.message = 'waiting', 'connected; waiting for camera frames'
 
     def _disconnect(self, reason):
         if self.connected():
             self.lib.fca_disconnect(self.client)
         self.client = ctypes.c_void_p()
+        self.last_set = 0
+        self.last_sof = 0
         self.state, self.message = 'waiting', reason
         self.next_connect = time.monotonic() + self.reconnect_s
         self.retry_s = 0.
@@ -145,6 +152,7 @@ class CameraAccessSource:
         deadline = time.monotonic() + self.timeout
         wanted = [n for n in ORDER if n in selected_cameras]
         dark_seen = 0
+        stale_seen = 0
         while time.monotonic() < deadline:
             result = self.lib.fca_wait_for_frame(self.client, self.last_set, int(max(1, (deadline - time.monotonic()) * 1000)))
             if result == FCA_ERR_DISCONNECTED:
@@ -174,7 +182,8 @@ class CameraAccessSource:
             self.last_wait_counts = None
             age = self.lib.fca_now_ns() - sof
             if not 0 <= age <= self.max_age_ns:
-                raise TimeoutError('Live source exceeded configured age')
+                stale_seen += 1
+                continue
             self.state, self.message = 'streaming', 'streaming'
             return sof, {n: self.buffers[n] for n in wanted}
         status = Status()
@@ -184,9 +193,13 @@ class CameraAccessSource:
             previous = self.last_wait_counts
             if dark_seen or (previous is not None and counts[1] > previous[1] and counts[0] == previous[0]):
                 self.message = TOO_DARK
+            elif stale_seen:
+                self.message = 'Live source exceeded configured age'
             self.last_wait_counts = counts
         elif dark_seen:
             self.message = TOO_DARK
+        elif stale_seen:
+            self.message = 'Live source exceeded configured age'
         self.state = 'waiting'
         raise TimeoutError(self.message)
 

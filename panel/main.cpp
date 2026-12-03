@@ -1,3 +1,5 @@
+#include <unistd.h>
+
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -7,6 +9,8 @@
 #include <string>
 #include <thread>
 
+#include "camera_cutout.h"
+#include "hand_mesh.h"
 #include "hand_outline.h"
 #include "hand_ui.h"
 #include "service.h"
@@ -20,7 +24,7 @@ namespace {
 volatile std::sig_atomic_t g_stop = 0;
 void on_signal(int) { g_stop = 1; }
 
-constexpr int kPanelWidth = 1000, kPanelHeight = 410;
+constexpr int kPanelWidth = 1000, kPanelHeight = 542;
 constexpr int kOutlineSize = 192;
 constexpr int64_t kOutlineMinPaintNs = 22'000'000;
 constexpr double kOutlineRedrawPx = 0.75;
@@ -72,13 +76,42 @@ std::string read_outline_mode() {
   return mode;
 }
 
+std::string resolve_fallback_calibration_path() {
+  const auto readable = [](const std::string& p) {
+    std::ifstream in(p);
+    return in.good();
+  };
+  char exe[1024] = {};
+  const ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+  if (n > 0) {
+    std::string dir(exe, size_t(n));
+    for (int up = 0; up < 3; ++up) {
+      const size_t slash = dir.rfind('/');
+      if (slash == std::string::npos) break;
+      dir.resize(slash);
+      const std::string cand = dir + "/calibration/estimated-calibration.json";
+      if (readable(cand)) return cand;
+    }
+  }
+  if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
+    const std::string cand = std::string(home) + "/Steam-Frame-Hand-Tracking/calibration/estimated-calibration.json";
+    if (readable(cand)) return cand;
+  }
+  return {};
+}
+
+HandStyle parse_hand_style(const std::string& s) {
+  return s == "paw" ? HandStyle::Paw : HandStyle::Holo;
+}
+
 bool same(const HandState& a, const HandState& b) {
-  return a.outline == b.outline && a.mask == b.mask && a.system_hold_s == b.system_hold_s &&
-         a.installed == b.installed && a.active == b.active && a.enabled == b.enabled && a.switching == b.switching &&
-         a.problem == b.problem && a.worker.fresh == b.worker.fresh && a.worker.state == b.worker.state &&
-         a.worker.message == b.worker.message && a.worker.hands == b.worker.hands &&
-         int(a.worker.rate_hz) == int(b.worker.rate_hz) && a.worker.left == b.worker.left &&
-         a.worker.right == b.worker.right;
+  return a.outline == b.outline && a.mask == b.mask && a.style == b.style && a.cutout_note == b.cutout_note &&
+         a.cutout_error == b.cutout_error && a.model == b.model && a.e42b_available == b.e42b_available &&
+         a.system_hold_s == b.system_hold_s && a.installed == b.installed && a.active == b.active &&
+         a.enabled == b.enabled && a.switching == b.switching && a.problem == b.problem &&
+         a.worker.fresh == b.worker.fresh && a.worker.state == b.worker.state && a.worker.message == b.worker.message &&
+         a.worker.hands == b.worker.hands && int(a.worker.rate_hz) == int(b.worker.rate_hz) &&
+         a.worker.left == b.worker.left && a.worker.right == b.worker.right && a.worker.model == b.worker.model;
 }
 
 int preview(const std::string& dir) {
@@ -86,6 +119,8 @@ int preview(const std::string& dir) {
   std::vector<Button> buttons;
   HandState s;
   s.installed = true;
+  s.e42b_available = true;
+  s.model = "stock";
   const auto write = [&](const char* name, int hover) {
     draw_panel(panel, s, buttons, hover);
     const std::string path = dir + "/" + name + ".png";
@@ -96,12 +131,20 @@ int preview(const std::string& dir) {
   write("panel-off", 0);
   s.active = "active";
   s.enabled = true;
-  s.worker = {true, "streaming", "streaming", 1, 33.1, "tracked", "too_close"};
+  s.outline = true;
+  s.mask = false;
+  s.style = "paw";
+  s.model = "e42b";
+  s.worker = {true, "streaming", "streaming", 1, 33.1, "tracked", "too_close", "e42b"};
   write("panel-tracking", -1);
-  s.worker = {true, "waiting", "too dark: the cameras see no bright frames", 0, 0, "too_dark", "too_dark"};
+  s.outline = false;
+  s.mask = false;
+  s.style = "holo";
+  s.model = "stock";
+  s.worker = {true, "waiting", "too dark: the cameras see no bright frames", 0, 0, "too_dark", "too_dark", "stock"};
   write("panel-too-dark", 0);
   s.worker = {true, "waiting", "waiting for camera permission: allow this app in the prompt in the headset", 0, 0,
-              "",   ""};
+              "",   "",        "stock"};
   write("panel-waiting", 0);
   draw_thumbnail(icon);
   icon.write_png(dir + "/icon.png");
@@ -146,6 +189,20 @@ int main(int argc, char** argv) {
   int64_t outline_paint_ns = 0, outline_logged_ns = 0;
   fho::Packet hands{};
   int64_t hands_ns = 0;
+  HandPoseRig hand_rigs[2];
+  bool last_paw_rig = false;
+  const int64_t start_ns = outline_now_ns();
+  CameraCutoutRig camera_rig;
+  {
+    const char* env_cal = std::getenv("FRAME_HAND_CALIBRATION");
+    const std::string explicit_cal = (env_cal != nullptr && env_cal[0] != '\0') ? env_cal : "";
+    const std::string fallback_cal = resolve_fallback_calibration_path();
+    camera_rig.load(explicit_cal, fallback_cal);
+    std::fprintf(stderr, "[cutout] camera rig ready (calibration=%s, device_config=%s)\n",
+                 camera_rig.calibration_source.c_str(), camera_rig.device_config_source.c_str());
+  }
+  CameraCutoutClient camera_cutout;
+  HeadPoseHistory head_history;
   std::vector<Button> buttons;
   Pointer pointer;
   Service service(unit);
@@ -166,15 +223,22 @@ int main(int argc, char** argv) {
     if (!vr.connected() && now >= next_vr_try) {
       std::string message;
       switch (vr.connect(kPanelWidth, kPanelHeight, message)) {
-        case VrPanel::Connect::Ok:
+        case VrPanel::Connect::Ok: {
           draw_thumbnail(thumbnail);
           vr.set_thumbnail(thumbnail.rgba(), kThumbnailSize);
           state.outline = vr.outline();
-          state.mask = vr.mask();
+          state.mask = kEnableCutoutOption ? vr.mask() : false;
+          if (!kEnableCutoutOption && vr.mask()) vr.save_mask(false);
+          state.style = vr.style();
+          state.e42b_available = e42b_model_available();
+          const std::string saved_model = read_model_choice();
+          state.model = !saved_model.empty() ? saved_model : vr.model();
+          if (state.model == "e42b" && !state.e42b_available) state.model = "stock";
           state.system_hold_s = vr.system_hold_s();
           set_driver_tune("handOutline", state.outline ? "1" : "0");
           dirty = true;
           break;
+        }
         case VrPanel::Connect::NotRunning:
           log_once("waiting for SteamVR");
           next_vr_try = now + std::chrono::seconds(3);
@@ -192,6 +256,7 @@ int main(int argc, char** argv) {
 
     const VrInput input = vr.poll();
     if (input.quit) {
+      camera_cutout.set_enabled(false);
       vr.shutdown();
       next_vr_try = now + std::chrono::seconds(3);
       continue;
@@ -200,8 +265,9 @@ int main(int argc, char** argv) {
       const int clicked = pointer.handle(e, buttons, dirty);
       if (clicked < 0) continue;
       const std::string& decision = buttons[size_t(clicked)].decision;
-      if (decision == "outline:on" || decision == "outline:off" || decision == "outline:mask") {
-        const bool on = decision != "outline:off", mask = decision == "outline:mask";
+      if (decision == "outline:on" || decision == "outline:off" ||
+          (kEnableCutoutOption && decision == "outline:mask")) {
+        const bool on = decision != "outline:off", mask = kEnableCutoutOption && decision == "outline:mask";
         if (on != state.outline || mask != state.mask) {
           if (on != state.outline && !set_driver_tune("handOutline", on ? "1" : "0"))
             std::fprintf(stderr, "cannot write the hand ray tune file\n");
@@ -209,7 +275,39 @@ int main(int argc, char** argv) {
           state.mask = mask;
           vr.save_outline(on);
           vr.save_mask(mask);
-          std::fprintf(stderr, "hands shown: %s\n", !on ? "off" : mask ? "outline and mask" : "outline");
+          std::fprintf(stderr, "hands shown: %s\n", !on ? "off" : mask ? "3D cutout" : "3D");
+          dirty = true;
+        }
+      } else if (decision.rfind("style:", 0) == 0) {
+        const std::string chosen = decision.substr(6);
+        if (chosen == "holo" || chosen == "paw") {
+          const bool need_3d = !state.outline || state.mask;
+          if (chosen != state.style || need_3d) {
+            state.style = chosen;
+            vr.save_style(chosen);
+            if (!state.outline) {
+              if (!set_driver_tune("handOutline", "1"))
+                std::fprintf(stderr, "cannot write the hand ray tune file\n");
+              state.outline = true;
+              vr.save_outline(true);
+            }
+            if (state.mask) {
+              state.mask = false;
+              vr.save_mask(false);
+            }
+            std::fprintf(stderr, "3D hand style: %s\n", chosen.c_str());
+            dirty = true;
+          }
+        }
+      } else if (decision == "model:stock" || decision == "model:e42b") {
+        const std::string chosen = decision.substr(6);
+        if (chosen != state.model && (chosen == "stock" || state.e42b_available)) {
+          if (!save_model_choice(chosen))
+            std::fprintf(stderr, "cannot write the model choice file\n");
+          state.model = chosen;
+          vr.save_model(chosen);
+          std::fprintf(stderr, "hand tracking model: %s\n", chosen.c_str());
+          next_refresh = now;
           dirty = true;
         }
       } else if (service.start_switch(decision == "on", state)) {
@@ -243,23 +341,101 @@ int main(int argc, char** argv) {
     if (now >= next_outline_mode) {
       next_outline_mode = now + std::chrono::seconds(1);
       const std::string mode = read_outline_mode();
-      const int wanted = mode == "projection-eye" ? 1 : mode == "projection-standing" ? 2 : mode == "hidden" ? 3 : 0;
+      const int wanted = mode == "projection-eye" ? 1 : mode == "projection-standing" ? 2 : mode == "hidden" ? 3
+                         : mode == "flat-2d"      ? 4
+                                                  : 0;
       if (wanted != outline_mode) {
         outline_mode = wanted;
-        std::fprintf(stderr, "outline mode: %s\n", wanted == 0 ? "flat (one image at the hand)" : mode.c_str());
+        std::fprintf(stderr, "outline mode: %s\n", wanted == 0 ? "3D stereo" : mode.c_str());
         for (OutlineDrawn& drawn : outline_drawn) drawn.valid = false;
       }
     }
-    if (outline.running() && outline.poll(hands, hands_ns)) {
+
+    const int64_t now_ns = outline_now_ns();
+    const bool want_cutout = kEnableCutoutOption && state.outline && state.mask && outline_mode == 0 && !vr.hand3d_failed();
+    camera_cutout.set_enabled(want_cutout);
+    if (want_cutout) camera_cutout.poll(now_ns);
+    {
+      std::string next_note;
+      bool next_err = false;
+      if (want_cutout) {
+        if (camera_cutout.state() == CameraCutoutClient::State::WaitingPermission) {
+          next_note = "Cutout: allow camera access in the headset prompt (using 3D until allowed).";
+        } else if (camera_cutout.state() == CameraCutoutClient::State::Denied) {
+          next_note = "Cutout: camera access denied — allow this app in Camera access.";
+          next_err = true;
+        }
+      }
+      if (next_note != state.cutout_note || next_err != state.cutout_error) {
+        state.cutout_note = std::move(next_note);
+        state.cutout_error = next_err;
+        dirty = true;
+      }
+    }
+
+    const bool got_packet = outline.running() && outline.poll(hands, hands_ns);
+    const bool use_paw_rig = !want_cutout && parse_hand_style(state.style) == HandStyle::Paw;
+    if (got_packet || (hands_ns > 0 && use_paw_rig != last_paw_rig)) {
+      for (int h = 0; h < 2; ++h) compute_hand_rig(hands.hands[h], h == 1, hand_rigs[h], use_paw_rig);
+      last_paw_rig = use_paw_rig;
+    }
+
+    const bool hands_fresh = outline.running() && hands_ns > 0 && (now_ns - hands_ns) <= 150'000'000LL;
+    bool rendered_3d = false;
+    if (hands_fresh && outline_mode == 0 && !vr.hand3d_failed()) {
+      float head_pose[3][4], eye_poses[2][3][4];
+      if (vr.eye_poses(head_pose, eye_poses)) {
+        head_history.record(now_ns + 20'000'000LL, head_pose);
+        const float eyes_pos[2][3] = {
+            {eye_poses[0][0][3], eye_poses[0][1][3], eye_poses[0][2][3]},
+            {eye_poses[1][0][3], eye_poses[1][1][3], eye_poses[1][2][3]},
+        };
+        const bool any_valid = hand_rigs[0].valid || hand_rigs[1].valid;
+
+        Hand3DCameraFrame cam_frame{};
+        if (want_cutout && camera_cutout.has_fresh_frame(now_ns)) {
+          cam_frame.valid = true;
+          cam_frame.generation = camera_cutout.frame_generation();
+          cam_frame.left_plane = camera_cutout.left_plane();
+          cam_frame.right_plane = camera_cutout.right_plane();
+          if (!vr.head_pose_at_ns(camera_cutout.frame_sof_ns(), now_ns, cam_frame.head_pose_at_capture) &&
+              !head_history.lookup(camera_cutout.frame_sof_ns(), cam_frame.head_pose_at_capture)) {
+            std::memcpy(cam_frame.head_pose_at_capture, head_pose, sizeof cam_frame.head_pose_at_capture);
+          }
+        }
+
+        if (any_valid) {
+          const int64_t t0 = outline_now_ns();
+          const float elapsed_s = float(double(now_ns - start_ns) * 1e-9);
+          if (vr.render_hands_3d(hands, hand_rigs, parse_hand_style(state.style), want_cutout, head_pose, eyes_pos,
+                                 cam_frame, camera_rig, elapsed_s)) {
+            outline_paint_ns += outline_now_ns() - t0;
+            outline_frames += (hand_rigs[0].valid ? 1 : 0) + (hand_rigs[1].valid ? 1 : 0);
+            ++outline_paints;
+            rendered_3d = true;
+            for (int h = 0; h < 2; ++h) vr.hide_outline_eyes(h);
+          }
+        } else {
+          rendered_3d = true;
+          for (int h = 0; h < 2; ++h) {
+            vr.hide_outline(h);
+            vr.hide_outline_eyes(h);
+          }
+        }
+      }
+    }
+
+    if (!rendered_3d && got_packet) {
       float head[3], head_pose[3][4], eye_poses[2][3][4];
-      const bool have_eye = outline_mode == 0 ? vr.head_position(head) : vr.eye_poses(head_pose, eye_poses);
+      const bool flat_2d = (outline_mode == 0 || outline_mode == 4);
+      const bool have_eye = flat_2d ? vr.head_position(head) : vr.eye_poses(head_pose, eye_poses);
       const bool mask = state.mask && vr.dashboard_visible();
       for (int h = 0; h < 2; ++h) {
         const bool show = hands.hands[h].valid && have_eye;
         const uint8_t flags = hands.hands[h].flags, hold = hands.hands[h].hold;
         for (int view = 0; view < 3; ++view) {
           OutlineDrawn& was = outline_drawn[3 * h + view];
-          const bool used = show && outline_mode != 3 && (outline_mode == 0 ? view == 0 : view != 0);
+          const bool used = show && outline_mode != 3 && (flat_2d ? view == 0 : view != 0);
           if (!used) {
             was.valid = false;
             continue;
@@ -287,22 +463,25 @@ int main(int argc, char** argv) {
           }
           if (!ok) was.valid = false;
         }
-        if (!show || outline_mode != 0) vr.hide_outline(h);
-        if (!show || outline_mode == 0) vr.hide_outline_eyes(h);
+        if (!show || !flat_2d) vr.hide_outline(h);
+        if (!show || flat_2d) vr.hide_outline_eyes(h);
       }
     }
-    if (!outline.running() || outline_now_ns() - hands_ns > 150'000'000) {
+    if (!hands_fresh) {
       for (int h = 0; h < 2; ++h) {
         vr.hide_outline(h);
         vr.hide_outline_eyes(h);
+        hand_rigs[h].valid = false;
       }
       for (OutlineDrawn& drawn : outline_drawn) drawn.valid = false;
     }
     if (outline_frames > 0 && outline_now_ns() - outline_logged_ns > 10'000'000'000LL) {
+      const char* backend = vr.hand3d_ready()
+                                ? (want_cutout && camera_cutout.has_fresh_frame(now_ns) ? "3D cutout GPU" : "3D stereo GPU")
+                                : (vr.outline_on_gpu() ? "2D GPU" : "Cairo");
       std::fprintf(stderr, "outline: %d hand frames, %d painted (%.0f%%), %.2f ms per paint (%s)\n", outline_frames,
                    outline_paints, 100.0 * outline_paints / outline_frames,
-                   outline_paints ? double(outline_paint_ns) * 1e-6 / outline_paints : 0.0,
-                   vr.outline_on_gpu() ? "GPU" : "Cairo");
+                   outline_paints ? double(outline_paint_ns) * 1e-6 / outline_paints : 0.0, backend);
       outline_frames = outline_paints = 0;
       outline_paint_ns = 0;
       outline_logged_ns = outline_now_ns();

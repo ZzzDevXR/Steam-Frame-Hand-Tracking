@@ -51,6 +51,7 @@ const char* fhm_acceptance_patch_sha256(void);
 double fhm_get_acquisition_mean_threshold(void* handle);
 int fhm_process(void* handle, const uint8_t* first, uint32_t first_stride, const uint8_t* second,
                 uint32_t second_stride, int64_t timestamp_ns, fhm_result* out);
+int fhm_reset(void* handle);
 void fhm_destroy(void* handle);
 
 #define FHM_MAX_VIEWS 4

@@ -101,14 +101,14 @@ struct Settings {
   double pinch_value_open_m = 0.08, pinch_value_closed_m = 0.025;
   int pose_mode = 2;
   double hand_rotation_min_cutoff = 1.5, hand_rotation_beta = 0.5;
-  double intent_cone_deg = 30, intent_exit_deg = 45;
-  int intent_show_ms = 150, intent_hide_ms = 600;
+  double intent_cone_deg = 42, intent_exit_deg = 58;
+  int intent_show_ms = 80, intent_hide_ms = 600;
   bool intent_gaze = false;
   double gaze_min_cutoff = 1.0, gaze_beta = 1.5;
   bool hand_outline = false;
   bool system_gesture = true;
-  double point_min_palm_deg = 50, point_max_down_deg = 40, point_hide_ms = 350;
-  double system_enter_deg = 40, system_max_view_deg = 45, system_arm_ms = 250, system_hold_ms = 5000;
+  double point_min_palm_deg = 35, point_max_down_deg = 55, point_hide_ms = 350;
+  double system_enter_deg = 30, system_max_view_deg = 42, system_arm_ms = 250, system_hold_ms = 5000;
   double gaze_yaw_offset_deg = 0, gaze_pitch_offset_deg = 0;
   double gaze_blink_openness = 0.35;
   int gaze_stale_ms = 250;
@@ -349,6 +349,20 @@ class HandDevice : public ITrackedDeviceServerDriver {
     priority_ = priority;
     VRProperties()->SetInt32Property(container_, Prop_ControllerHandSelectionPriority_Int32, priority);
   }
+  static constexpr int64_t kPoseWarmupNs = 35'000'000;
+  static constexpr int64_t kHandoffGapNs = 50'000'000;
+  static constexpr int64_t kSwitchPulseNs = 65'000'000;
+  static constexpr int64_t kSwitchRetryNs = 800'000'000;
+  static constexpr int64_t kSwitchEventDelayNs = 160'000'000;
+
+  void rearm_pointing(int64_t now_ns, int64_t off_ns = kHandoffGapNs, int64_t claim_delay_ns = kHandoffGapNs) {
+    rearm_pointing_until_ns_ = std::max(rearm_pointing_until_ns_, now_ns + off_ns);
+    switch_pulse_until_ns_ = 0;
+    schedule_switch_pulse(now_ns + claim_delay_ns);
+  }
+  void schedule_switch_pulse(int64_t at_ns) {
+    if (next_switch_pulse_ns_ == 0 || at_ns < next_switch_pulse_ns_) next_switch_pulse_ns_ = at_ns;
+  }
 
   EVRInitError Activate(uint32_t object_id) override {
     object_id_ = object_id;
@@ -380,6 +394,7 @@ class HandDevice : public ITrackedDeviceServerDriver {
     }
     in->CreateBooleanComponent(container_, "/input/laser/click", &laser_click_);
     in->CreateBooleanComponent(container_, "/input/pointing/click", &pointing_click_);
+    in->CreateBooleanComponent(container_, "/input/switch_hand/click", &switch_hand_click_);
     in->CreateBooleanComponent(container_, "/input/system/click", &system_click_);
     const EVRInputError e =
         in->CreateSkeletonComponent(container_, right_ ? "/input/skeleton/right" : "/input/skeleton/left",
@@ -429,7 +444,15 @@ class HandDevice : public ITrackedDeviceServerDriver {
     }
     if (laser != laser_) {
       laser_ = laser;
-      if (laser_) laser_wait_release_ = pinch_;
+      if (laser_) {
+        laser_wait_release_ = pinch_;
+        rearm_pointing_until_ns_ = std::max(rearm_pointing_until_ns_, now_ns + kHandoffGapNs);
+        switch_pulse_until_ns_ = 0;
+        next_switch_pulse_ns_ = now_ns + kHandoffGapNs;
+      } else {
+        switch_pulse_until_ns_ = 0;
+        next_switch_pulse_ns_ = 0;
+      }
       history_.clear();
       offset_weight_ = 0;
     }
@@ -492,9 +515,9 @@ class HandDevice : public ITrackedDeviceServerDriver {
 
     const bool lost_long = now_ns - last_valid_ns_ > int64_t(settings_.lost_ms) * 1'000'000;
     if (!connected_ && valid_streak_ >= settings_.connect_packets && !yielded_)
-      set_connected(true);
+      set_connected(true, now_ns);
     else if (connected_ && (lost_long || yielded_))
-      set_connected(false);
+      set_connected(false, now_ns);
     if (!connected_) {
       anchor_filter_.reset();
       direction_filter_.reset();
@@ -576,6 +599,9 @@ class HandDevice : public ITrackedDeviceServerDriver {
       pose_.poseIsValid = false;
       pose_.result = TrackingResult_Running_OutOfRange;
     }
+    const bool pose_valid_now = connected_ && !hide_ray;
+    if (pose_valid_now && !was_pose_valid_) pose_valid_since_ns_ = now_ns;
+    was_pose_valid_ = pose_valid_now;
     if (connected_ && hide_ray != reported_hidden_) {
       driver_log("%s ray %s", serial(), hide_ray ? "hidden (the hand is not pointing)" : "shown");
       reported_hidden_ = hide_ray;
@@ -596,7 +622,28 @@ class HandDevice : public ITrackedDeviceServerDriver {
       driver_log("%s fist %s (curl %.2f)", serial(), fist ? "closed" : "open", curl_);
       reported_fist_ = fist;
     }
-    const bool pointing = connected_ && laser_;
+    const bool can_claim = connected_ && laser_ && !hide_ray && (now_ns - pose_valid_since_ns_ >= kPoseWarmupNs);
+    const bool pointing = can_claim && now_ns >= rearm_pointing_until_ns_;
+    bool switch_hand = false;
+    if (can_claim) {
+      if (switch_pulse_until_ns_ > 0 && now_ns < switch_pulse_until_ns_) {
+        switch_hand = true;
+      } else {
+        if (switch_pulse_until_ns_ > 0 && now_ns >= switch_pulse_until_ns_) {
+          switch_pulse_until_ns_ = 0;
+          if (next_switch_pulse_ns_ == 0) next_switch_pulse_ns_ = now_ns + kSwitchRetryNs;
+        }
+        if (next_switch_pulse_ns_ > 0 && now_ns >= next_switch_pulse_ns_) {
+          switch_pulse_until_ns_ = now_ns + kSwitchPulseNs;
+          next_switch_pulse_ns_ = 0;
+          switch_hand = true;
+        } else if (next_switch_pulse_ns_ == 0) {
+          next_switch_pulse_ns_ = now_ns + kSwitchRetryNs;
+        }
+      }
+    } else {
+      switch_pulse_until_ns_ = 0;
+    }
     if (pointing != reported_pointing_) {
       driver_log("%s %s the laser", serial(), pointing ? "carries" : "hands over");
       reported_pointing_ = pointing;
@@ -618,6 +665,7 @@ class HandDevice : public ITrackedDeviceServerDriver {
     }
     in->UpdateBooleanComponent(laser_click_, laser_click, 0);
     in->UpdateBooleanComponent(pointing_click_, pointing, 0);
+    in->UpdateBooleanComponent(switch_hand_click_, switch_hand, 0);
     in->UpdateBooleanComponent(system_click_, system_press, 0);
     update_skeleton(reported, use_hand, now_ns);
   }
@@ -632,10 +680,18 @@ class HandDevice : public ITrackedDeviceServerDriver {
     have_hand_pose_ = false;
   }
 
-  void set_connected(bool on) {
+  void set_connected(bool on, int64_t now_ns) {
     VRProperties()->SetInt32Property(container_, Prop_ControllerRoleHint_Int32,
                                      on ? role_ : TrackedControllerRole_OptOut);
     connected_ = on;
+    was_pose_valid_ = false;
+    if (on) {
+      schedule_switch_pulse(now_ns + kSwitchEventDelayNs);
+    } else {
+      rearm_pointing_until_ns_ = 0;
+      switch_pulse_until_ns_ = 0;
+      next_switch_pulse_ns_ = 0;
+    }
     driver_log("%s %s", serial(), on ? "connected (hand ray active)" : "disconnected (laser back to controllers)");
   }
 
@@ -700,6 +756,7 @@ class HandDevice : public ITrackedDeviceServerDriver {
                            grip_click_ = k_ulInvalidInputComponentHandle, grip_value_ = k_ulInvalidInputComponentHandle,
                            laser_click_ = k_ulInvalidInputComponentHandle,
                            pointing_click_ = k_ulInvalidInputComponentHandle,
+                           switch_hand_click_ = k_ulInvalidInputComponentHandle,
                            system_click_ = k_ulInvalidInputComponentHandle, skeleton_ = k_ulInvalidInputComponentHandle;
   VRInputComponentHandle_t ext_value_[3] = {k_ulInvalidInputComponentHandle, k_ulInvalidInputComponentHandle,
                                             k_ulInvalidInputComponentHandle};
@@ -724,6 +781,11 @@ class HandDevice : public ITrackedDeviceServerDriver {
   bool connected_ = false, pinch_ = false, reported_click_ = false, reported_laser_click_ = false;
   bool yielded_ = false;
   int priority_ = 0;
+  int64_t rearm_pointing_until_ns_ = 0;
+  int64_t pose_valid_since_ns_ = 0;
+  bool was_pose_valid_ = false;
+  int64_t next_switch_pulse_ns_ = 0;
+  int64_t switch_pulse_until_ns_ = 0;
   bool reported_fist_ = false, reported_pointing_ = false, reported_system_ = false, reported_hidden_ = false;
   double pinch_value_ = 0, curl_ = 1;
   fhr::Hysteresis grip_;
@@ -825,11 +887,12 @@ class Provider : public IServerTrackedDeviceProvider {
     if (have && packet.sequence != posed_sequence_) {
       posed_sequence_ = packet.sequence;
       fhr::PoseParams pp;
+      pp.system_enabled = settings_.system_gesture;
       pp.point_min_palm_deg = settings_.point_min_palm_deg;
       pp.point_max_down_deg = settings_.point_max_down_deg;
       pp.point_hide_s = settings_.point_hide_ms * 1e-3;
       pp.system_enter_deg = settings_.system_enter_deg;
-      pp.system_exit_deg = settings_.system_enter_deg + 20;
+      pp.system_exit_deg = settings_.system_enter_deg + 12;
       pp.system_view_enter_deg = settings_.system_max_view_deg;
       pp.system_view_exit_deg = settings_.system_max_view_deg + 10;
       pp.system_arm_s = settings_.system_arm_ms * 1e-3;
@@ -845,9 +908,10 @@ class Provider : public IServerTrackedDeviceProvider {
         const fhr::HandSample& h = packet.hands[i];
         posed_[i] = h.valid && h.has_joints;
         if (!posed_[i]) {
-          intent_[i].reset();
+          if (posed_valid_ns_[i] == 0 || now - posed_valid_ns_[i] > kIntentDropGraceNs) intent_[i].reset();
           continue;
         }
+        posed_valid_ns_[i] = now;
         const fhr::Ray ray = fhr::hand_ray(head, h, i == 1, settings_.ray);
         const double pitch = std::asin(std::clamp(ray.direction.y, -1.0, 1.0)) * 180 / M_PI;
         poses_[i].update(h.joints_head, h.pinch, packet.capture_raw_ns, pp, pitch);
@@ -884,19 +948,30 @@ class Provider : public IServerTrackedDeviceProvider {
         }
       }
     }
-    bool may_point[2] = {true, true}, system_button[2] = {false, false};
+    bool may_point[2] = {false, false}, system_button[2] = {false, false};
+    double look_deg[2] = {-1, -1};
     fhr::PinchUse use[2] = {fhr::PinchUse::None, fhr::PinchUse::None};
     for (int i = 0; i < 2; ++i) {
-      if (!posed_[i]) continue;
+      if (posed_valid_ns_[i] > 0 && now - posed_valid_ns_[i] > kIntentDropGraceNs) {
+        posed_[i] = false;
+        intent_[i].reset();
+      }
+      if (!posed_[i]) {
+        const bool v1_valid = have && packet.hands[i].valid && !packet.hands[i].has_joints;
+        may_point[i] = v1_valid || intent_[i].shown();
+        look_deg[i] = intent_[i].look_deg();
+        continue;
+      }
       use[i] = poses_[i].pinch_use();
       if (use[i] == fhr::PinchUse::System && !settings_.system_gesture) use[i] = fhr::PinchUse::Click;
       system_button[i] = settings_.system_gesture && poses_[i].system_pressed();
       may_point[i] = intent_[i].shown();
+      look_deg[i] = intent_[i].look_deg();
     }
     if (settings_.single_ray) {
       if (have && packet.sequence != selected_sequence_) {
         selected_sequence_ = packet.sequence;
-        selector_.update(packet, now, may_point);
+        selector_.update(packet, now, may_point, look_deg);
       }
       if (settings_.hand_skeleton) {
         laser[0] = selector_.active() == 0 && may_point[0];
@@ -910,10 +985,12 @@ class Provider : public IServerTrackedDeviceProvider {
     }
     const bool hand_pose = settings_.hand_skeleton &&
                            (settings_.pose_mode == 1 || (settings_.pose_mode == 2 && scene_app_ && !dashboard_));
-    for (int i = 0; i < 2; ++i)
-      hands_[i]->update(have ? &packet : nullptr, received, history_, now, source[i], laser[i], hand_pose,
-                        source[i] < 0 || may_point[source[i]], source[i] < 0 ? fhr::PinchUse::None : use[source[i]],
+    for (int i = 0; i < 2; ++i) {
+      const bool show_ray = source[i] < 0 || (settings_.single_ray && !hand_pose ? laser[i] : may_point[source[i]]);
+      hands_[i]->update(have ? &packet : nullptr, received, history_, now, source[i], laser[i], hand_pose, show_ray,
+                        source[i] < 0 ? fhr::PinchUse::None : use[source[i]],
                         source[i] >= 0 && system_button[source[i]]);
+    }
     if (settings_.hand_outline && settings_.hand_skeleton) send_outline(now, laser, use);
     if (have && packet.sequence != aged_sequence_) {
       aged_sequence_ = packet.sequence;
@@ -955,11 +1032,11 @@ class Provider : public IServerTrackedDeviceProvider {
       driver_log("rejected datagrams: %llu so far (wrong user, size or version)", (unsigned long long)logged_rejected_);
     }
     VREvent_t event;
-    while (VRServerDriverHost()->PollNextEvent(&event, sizeof event)) handle_event(event);
+    while (VRServerDriverHost()->PollNextEvent(&event, sizeof event)) handle_event(event, now);
   }
   bool ShouldBlockStandbyMode() override { return false; }
 
-  void handle_event(const VREvent_t& e) {
+  void handle_event(const VREvent_t& e, int64_t now) {
     if (seen_events_.size() < 64 && seen_events_.insert(e.eventType).second)
       driver_log("event type %u first seen (device %u)", e.eventType, e.trackedDeviceIndex);
     switch (e.eventType) {
@@ -970,14 +1047,31 @@ class Provider : public IServerTrackedDeviceProvider {
         break;
       case VREvent_DashboardActivated:
         dashboard_ = true;
+        for (auto& hand : hands_)
+          if (hand) hand->rearm_pointing(now, HandDevice::kHandoffGapNs, 80'000'000);
         driver_log("dashboard opened");
         break;
       case VREvent_DashboardDeactivated:
         dashboard_ = false;
         driver_log("dashboard closed");
         break;
+      case VREvent_LeaveStandbyMode:
+        for (auto& hand : hands_)
+          if (hand) hand->rearm_pointing(now, HandDevice::kHandoffGapNs, HandDevice::kSwitchEventDelayNs);
+        break;
+      case VREvent_OverlayFocusChanged:
+        for (auto& hand : hands_)
+          if (hand) hand->schedule_switch_pulse(now + HandDevice::kHandoffGapNs);
+        break;
       case VREvent_TrackedDeviceRoleChanged:
+        for (auto& hand : hands_)
+          if (hand) hand->schedule_switch_pulse(now + HandDevice::kSwitchEventDelayNs);
         driver_log("SteamVR changed a hand role (device %u)", e.trackedDeviceIndex);
+        break;
+      case VREvent_ActionBindingReloaded:
+      case VREvent_Input_BindingLoadSuccessful:
+        for (auto& hand : hands_)
+          if (hand) hand->schedule_switch_pulse(now + HandDevice::kSwitchEventDelayNs);
         break;
       default:
         break;
@@ -1191,9 +1285,11 @@ class Provider : public IServerTrackedDeviceProvider {
   fhr::PoseHistory history_;
   std::unique_ptr<HandDevice> hands_[2];
   fhr::RaySelector selector_;
+  static constexpr int64_t kIntentDropGraceNs = 200'000'000;
   fhr::HandPoseTracker poses_[2];
   fhr::RayIntent intent_[2];
   bool posed_[2] = {false, false};
+  int64_t posed_valid_ns_[2] = {0, 0};
   fhr::ControllerPresence presence_[2];
   bool holding_[2] = {false, false}, hold_fired_[2] = {false, false};
   double hold_progress_[2] = {0, 0};

@@ -196,7 +196,8 @@ OutlineLayout layout_hand_outline(const fho::Hand& hand, const float eye_f[3], i
   for (int j = 0; j < fho::kJoints; ++j) joints[j] = {hand.joints[j][0], hand.joints[j][1], hand.joints[j][2]};
   const V eye{eye_f[0], eye_f[1], eye_f[2]}, centre = joints[0];
   const V z = unit(eye - centre);
-  const V x = unit(cross(V{0, 1, 0}, z)), y = cross(z, x);
+  const V up = std::fabs(z.y) > 0.99 ? V{0, 0, -1} : V{0, 1, 0};
+  const V x = unit(cross(up, z)), y = cross(z, x);
   const double size = size_px, px_per_m = size / kWidthM;
   const auto project = [&](V p) {
     const V d = p - eye;

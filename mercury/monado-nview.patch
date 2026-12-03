@@ -683,7 +683,7 @@ index c9246418f..3364bb3b8 100644
  
  
  	for (int hand_idx = 0; hand_idx < 2; hand_idx++) {
-@@ -527,44 +861,85 @@ predict_new_regions_of_interest(struct HandTracking *hgt)
+@@ -527,44 +861,89 @@ predict_new_regions_of_interest(struct HandTracking *hgt)
  		// model.
  		hgt->this_frame_hand_detected[hand_idx] = hgt->last_frame_hand_detected[hand_idx];
  
@@ -693,12 +693,16 @@ index c9246418f..3364bb3b8 100644
 +		if (hgt->fix_region_prediction) {
 +			// Monado MR !2957: this runs after the current frame's pose and timestamp were pushed, so age 0 is
 +			// the current pose and age 1 the previous one; upstream's time ratio was always 0 here, making the
-+			// prediction a copy of the current pose. Dead-reckon one frame ahead instead.
++			// prediction a copy of the current pose. Dead-reckon one frame ahead instead, clamping overshoot
++			// when the previous step spanned dropped frames.
 +			const Eigen::Array<float, 3, 21> &previous_pose = *hh.get_at_age(1);
 +			const Eigen::Array<float, 3, 21> &current_pose = *hh.get_at_age(0);
++			const double dt_past =
++			    time_ns_to_s(*hgt->history_timestamps.get_at_age(0) - *hgt->history_timestamps.get_at_age(1));
++			const float dt_scale = dt_past > 0.045 ? std::clamp(float(0.030 / dt_past), 0.25f, 1.0f) : 1.0f;
  
 +			Eigen::Array<float, 3, 21> add = current_pose - previous_pose;
-+			add *= hgt->tuneable_values.amount_to_lerp_prediction.val;
++			add *= hgt->tuneable_values.amount_to_lerp_prediction.val * dt_scale;
  
 +			hgt->pose_predicted_keypoints[hand_idx] = current_pose + add;
 +		} else {
@@ -1006,7 +1010,7 @@ index c9246418f..3364bb3b8 100644
  			if (!hgt->views[view_idx].regions_of_interest_this_frame[hand_idx].found) {
  				continue;
  			}
-@@ -882,18 +1289,15 @@ callback_process_unsafe(HandTracking *hgt,
+@@ -882,18 +1289,17 @@ callback_process_unsafe(HandTracking *hgt,
  		constexpr size_t kLH = 0;
  		constexpr size_t kRH = 1;
  
@@ -1027,8 +1031,10 @@ index c9246418f..3364bb3b8 100644
 +		std::array<HandSizeRefinement::ViewData, kNumViews> view_data{};
 +		for (int view_idx = 0; view_idx < hgt->num_views; view_idx++) {
 +			view_data[view_idx] = HandSizeRefinement::ViewData{{
-+			    {hgt->views[view_idx].regions_of_interest_this_frame[kLH].found},
-+			    {hgt->views[view_idx].regions_of_interest_this_frame[kRH].found},
++			    {hgt->views[view_idx].regions_of_interest_this_frame[kLH].found &&
++			     hgt->keypoint_outputs[kLH].views[view_idx].active},
++			    {hgt->views[view_idx].regions_of_interest_this_frame[kRH].found &&
++			     hgt->keypoint_outputs[kRH].views[view_idx].active},
 +			}};
 +		}
  

@@ -100,17 +100,56 @@ void draw_panel(Canvas& canvas, const HandState& s, std::vector<Button>& buttons
   const double choice_w = 190;
   y = row(2, "Hands shown");
   const double by = y + (row_h - control_h) / 2;
-  const int shown = !s.outline ? 0 : s.mask ? 2 : 1;
-  const char* const labels[3] = {"Off", "Outline", "Mask"};
+  const int shown = !s.outline ? 0 : (kEnableCutoutOption && s.mask) ? 2 : 1;
+  const int shown_count = kEnableCutoutOption ? 3 : 2;
+  const char* const labels[3] = {"Off", "3D", "Cutout"};
   const char* const decisions[3] = {"outline:off", "outline:on", "outline:mask"};
-  for (int i = 0; i < 3; ++i)
+  for (int i = 0; i < shown_count; ++i)
     button(cr, buttons, hover, labels[i], shown == i ? Style::Selected : Style::Outline, bx + i * (choice_w + gap), by,
            choice_w, control_h, decisions[i], "", (i % 2 == 1) != (shown == i));
-  rule(cr, m, top + 3 * row_h, tw);
 
-  const double hint_y = top + 3 * row_h + 34;
-  text(cr, "Point at what you look at: the laser shows. Pinch: click.", m, hint_y, kCaption, Weight::Bold, kChalkMuted,
-       tw);
+  y = row(3, "3D style");
+  const double sy = y + (row_h - control_h) / 2;
+  const int selected_style = s.style == "paw" ? 1 : 0;
+  const char* const style_labels[2] = {"Holo", "Paw"};
+  const char* const style_decisions[2] = {"style:holo", "style:paw"};
+  for (int i = 0; i < 2; ++i)
+    button(cr, buttons, hover, style_labels[i], selected_style == i ? Style::Selected : Style::Outline,
+           bx + i * (choice_w + gap), sy, choice_w, control_h, style_decisions[i], "",
+           (i % 2 == 1) != (selected_style == i));
+
+  y = row(4, "Model");
+  const double my = y + (row_h - control_h) / 2;
+  const int selected_model = s.model == "e42b" ? 1 : 0;
+  const char* const model_labels[2] = {"Stock", "E42b"};
+  const char* const model_decisions[2] = {"model:stock", "model:e42b"};
+  for (int i = 0; i < 2; ++i) {
+    const bool available = i == 0 || s.e42b_available;
+    const Style style = !available             ? Style::Disabled
+                        : selected_model == i  ? Style::Selected
+                                               : Style::Outline;
+    button(cr, buttons, hover, model_labels[i], style, bx + i * (choice_w + gap), my, choice_w, control_h,
+           model_decisions[i], "", (i % 2 == 1) != (selected_model == i));
+  }
+  const double note_x = bx + 2 * (choice_w + gap) + 8;
+  const double note_w = m + tw - note_x;
+  const bool model_loading = s.switching.empty() && s.active == "active" && s.worker.fresh &&
+                             !s.worker.model.empty() && s.worker.model != s.model;
+  const std::string model_note = !s.e42b_available     ? "E42b not installed"
+                                 : model_loading       ? "Switching…"
+                                 : selected_model == 1 ? "Fine-tuned (E42b)"
+                                                       : "Monado stock";
+  text(cr, model_note, note_x, y + row_h / 2 + 7, kCaption, Weight::Bold, model_loading ? kOrange : kChalkMuted,
+       note_w);
+  rule(cr, m, top + 5 * row_h, tw);
+
+  const double hint_y = top + 5 * row_h + 34;
+  if (s.outline && s.mask && !s.cutout_note.empty()) {
+    text(cr, s.cutout_note, m, hint_y, kCaption, Weight::Bold, s.cutout_error ? kRed : kOrange, tw);
+  } else {
+    text(cr, "Point at what you look at: the laser shows. Pinch: click.", m, hint_y, kCaption, Weight::Bold,
+         kChalkMuted, tw);
+  }
   char palm[96];
   std::snprintf(palm, sizeof palm, "Look at your open palm, pinch and hold %.3g s: dashboard.", s.system_hold_s);
   text(cr, palm, m, hint_y + 25, kCaption, Weight::Bold, kChalkMuted, tw);

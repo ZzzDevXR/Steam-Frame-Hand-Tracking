@@ -354,27 +354,48 @@ inline Ray hand_ray(const Pose& head_at_capture, const HandSample& h, bool right
 struct SelectParams {
   int64_t switch_lost_ns = 300'000'000;
   int64_t forget_ns = 1'000'000'000;
-  double raise_m = 0.06;
-  int raise_frames = 8;
+  double raise_m = 0.05;
+  int raise_frames = 6;
+  double aim_margin_deg = 12.0;
+  double aim_max_deg = 28.0;
+  int aim_frames = 5;
+  double enter_max_deg = 24.0;
+  double enter_max_drop_m = 0.05;
+  double enter_aim_tolerance_deg = 8.0;
+  int64_t fresh_gap_ns = 350'000'000;
   int64_t min_hold_ns = 400'000'000;
 };
 class RaySelector {
  public:
   explicit RaySelector(SelectParams p = {}) : p_(p) {}
-  int update(const Packet& packet, int64_t now_ns, const bool* ready = nullptr) {
+  int update(const Packet& packet, int64_t now_ns, const bool* ready = nullptr, const double* look_deg = nullptr) {
     const auto& h = packet.hands;
     bool valid[2];
+    bool fresh_enter[2] = {false, false};
     for (int i = 0; i < 2; ++i) {
       valid[i] = h[i].valid && (ready == nullptr || ready[i]);
-      if (valid[i]) seen_ns_[i] = now_ns;
+      if (valid[i]) {
+        if (!prev_valid_[i]) fresh_enter[i] = !had_valid_[i] || (now_ns - not_valid_since_ns_[i] >= p_.fresh_gap_ns);
+        had_valid_[i] = true;
+        seen_ns_[i] = now_ns;
+      } else if (prev_valid_[i]) {
+        not_valid_since_ns_[i] = now_ns;
+      }
+      prev_valid_[i] = valid[i];
     }
     if (active_ >= 0 && !valid[active_] && now_ns - seen_ns_[active_] > p_.forget_ns) active_ = -1;
     if (active_ < 0) {
-      if (valid[0] && valid[1])
-        active_ = h[0].anchor_head.y > h[1].anchor_head.y ? 0 : 1;
-      else if (valid[0] || valid[1])
+      if (valid[0] && valid[1]) {
+        const bool have_aim = look_deg != nullptr && look_deg[0] >= 0 && look_deg[1] >= 0;
+        if (have_aim && std::abs(look_deg[0] - look_deg[1]) > 5.0)
+          active_ = look_deg[0] < look_deg[1] ? 0 : 1;
+        else
+          active_ = h[0].anchor_head.y > h[1].anchor_head.y ? 0 : 1;
+      } else if (valid[0] || valid[1]) {
         active_ = valid[1] ? 1 : 0;
+      }
       raise_streak_ = 0;
+      aim_streak_ = 0;
       other_pinch_ = active_ >= 0 && valid[1 - active_] && h[1 - active_].pinch;
       return active_;
     }
@@ -388,14 +409,32 @@ class RaySelector {
         if (h[other].pinch && !other_pinch_ && !h[active_].pinch) take = true;
         raise_streak_ = h[other].anchor_head.y - h[active_].anchor_head.y > p_.raise_m ? raise_streak_ + 1 : 0;
         if (raise_streak_ >= p_.raise_frames && !held && !h[active_].pinch) take = true;
+        const bool have_aim = look_deg != nullptr && look_deg[other] >= 0 && look_deg[active_] >= 0;
+        if (have_aim && look_deg[other] <= p_.aim_max_deg &&
+            (look_deg[active_] - look_deg[other]) >= p_.aim_margin_deg) {
+          ++aim_streak_;
+        } else {
+          aim_streak_ = 0;
+        }
+        if (aim_streak_ >= p_.aim_frames && !held && !h[active_].pinch) take = true;
+        if (fresh_enter[other] && !held && !h[active_].pinch &&
+            h[other].anchor_head.y >= h[active_].anchor_head.y - p_.enter_max_drop_m) {
+          const bool aim_ok =
+              look_deg == nullptr ||
+              (look_deg[other] >= 0 && look_deg[other] <= p_.enter_max_deg &&
+               (look_deg[active_] < 0 || look_deg[other] <= look_deg[active_] + p_.enter_aim_tolerance_deg));
+          if (aim_ok) take = true;
+        }
       }
     } else {
       raise_streak_ = 0;
+      aim_streak_ = 0;
     }
     other_pinch_ = valid[other] && h[other].pinch;
     if (take) {
       active_ = other;
       raise_streak_ = 0;
+      aim_streak_ = 0;
       other_pinch_ = valid[1 - active_] && h[1 - active_].pinch;
       switched_ns_ = now_ns;
       ++switches_;
@@ -407,9 +446,12 @@ class RaySelector {
 
  private:
   SelectParams p_;
-  int active_ = -1, raise_streak_ = 0, switches_ = 0;
+  int active_ = -1, raise_streak_ = 0, aim_streak_ = 0, switches_ = 0;
   bool other_pinch_ = false;
+  bool prev_valid_[2] = {false, false};
+  bool had_valid_[2] = {false, false};
   int64_t seen_ns_[2] = {0, 0};
+  int64_t not_valid_since_ns_[2] = {0, 0};
   int64_t switched_ns_ = INT64_MIN / 2;
 };
 
