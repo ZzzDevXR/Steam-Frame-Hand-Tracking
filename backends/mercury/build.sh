@@ -46,8 +46,10 @@ ln -sf "$ort_lib" "$deps/onnxruntime/lib/libonnxruntime.so"
 opencv=$work/opencv
 if [ ! -f "$opencv/lib/cmake/opencv4/OpenCVConfig.cmake" ]; then
   cmake -S "$deps/opencv-4.6.0" -B "$work/build-opencv" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$opencv" \
-    -DBUILD_LIST=core,imgproc -DBUILD_SHARED_LIBS=ON -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF \
-    -DBUILD_EXAMPLES=OFF -DBUILD_JAVA=OFF -DBUILD_opencv_python2=OFF -DBUILD_opencv_python3=OFF \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_C_FLAGS="-include $here/glibc_compat.h" \
+    -DCMAKE_CXX_FLAGS="-include $here/glibc_compat.h" -DBUILD_LIST=core,imgproc -DBUILD_SHARED_LIBS=ON \
+    -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_JAVA=OFF -DBUILD_opencv_python2=OFF \
+    -DBUILD_opencv_python3=OFF \
     -DWITH_OPENCL=OFF -DWITH_IPP=OFF -DWITH_TBB=OFF -DWITH_LAPACK=OFF -DWITH_OPENMP=OFF \
     -DOPENCV_GENERATE_PKGCONFIG=OFF -DCPU_BASELINE=NEON -DENABLE_FAST_MATH=OFF \
     -DCMAKE_INSTALL_RPATH='$ORIGIN'
