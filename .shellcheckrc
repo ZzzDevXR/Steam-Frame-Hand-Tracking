@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 ZzzDevXR
+# SPDX-License-Identifier: MIT
+#
+# shellcheck settings for scripts/lint.sh: follow `source`d files, found relative to each script.
+external-sources=true
+source-path=SCRIPTDIR

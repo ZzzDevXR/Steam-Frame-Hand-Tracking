@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 ZzzDevXR
+# SPDX-License-Identifier: CC-BY-NC-4.0
+# The versions the release graphs were exported and checked with (graphs/layout.json, "exported_with"). Other versions
+# may write different graph bytes; the weights don't depend on them.
+torch==2.5.1
+onnx==1.17.0
+onnxruntime==1.20.1
+numpy==1.26.4

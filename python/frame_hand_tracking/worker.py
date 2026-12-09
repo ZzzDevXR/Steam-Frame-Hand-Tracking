@@ -1,4 +1,5 @@
 import argparse
+import gc
 import itertools
 import json
 import os
@@ -15,7 +16,9 @@ from .optimizer_controls import mercury_optimizer_controls, mercury_reset_signat
 
 CAMERA_ORDER = ['slam_left', 'slam_right', 'upper_left', 'upper_right']
 PAIRS = list(itertools.combinations(CAMERA_ORDER, 2))
-MODEL_CHOICES = ('stock', 'e42b')
+MODEL_CHOICES = ('stock', 'e42b', 'umetrack')
+AUTO_MODEL = 'auto'
+CONTROLS_POLL_S = .25
 
 
 def model_file_path():
@@ -30,6 +33,17 @@ def read_model_choice(path):
     except OSError:
         return None
     return value if value in MODEL_CHOICES else None
+
+
+def default_model(core, install_root):
+    if core is not None:
+        try:
+            entry = core.model_entry(install_root, 'umetrack')
+        except (OSError, RuntimeError, ValueError):
+            entry = None
+        if entry is not None and entry.get('status') == 'ok':
+            return 'umetrack'
+    return 'stock'
 
 
 def resolve_models_dir(model_name):
@@ -49,17 +63,18 @@ class StatusFile:
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
 
-    def write(self, state, message, hands=0, rate=0., hand_status=('not_seen', 'not_seen'), model='stock'):
+    def write(self, state, message, hands=0, rate=0., hand_status=('not_seen', 'not_seen'), model='stock', extra=None):
         if self.path is None:
             return
         tmp = self.path.with_suffix('.tmp')
         tmp.write_text(json.dumps({'pid': os.getpid(), 'updated_unix': time.time(), 'state': state,
                                    'message': message, 'hands': hands, 'rate_hz': round(rate, 1),
-                                   'left': hand_status[0], 'right': hand_status[1], 'model': model}),
+                                   'left': hand_status[0], 'right': hand_status[1], 'model': model,
+                                   **(extra or {})}),
                        encoding='utf-8')
         os.replace(tmp, self.path)
 
-    def update(self, record, source, hand_status=('not_seen', 'not_seen'), model='stock', force=False):
+    def update(self, record, source, hand_status=('not_seen', 'not_seen'), model='stock', force=False, extra=None):
         status = record.get('status', '')
         if status not in ('camera_source_wait', 'worker_error', 'paused'):
             self.processed += 1
@@ -77,11 +92,24 @@ class StatusFile:
         else:
             state, message = 'streaming', getattr(source, 'message', 'tracking')
         self.write(state, message, sum(1 for h in record.get('hands') or [] if h.get('valid', True)), rate,
-                   hand_status, model=model)
+                   hand_status, model=model, extra=extra)
 
 
 class RetryPending(Exception):
     pass
+
+
+def core_path_problem(core, install_root, model, models_dir):
+    if os.environ.get('FHL_MERCURY_PATH', 'core') == 'fhm':
+        return 'FHL_MERCURY_PATH=fhm'
+    if core is None:
+        return 'no core library'
+    entry = core.model_entry(install_root, model)
+    if entry is None or not entry.get('files'):
+        return f'{model} is not in the model catalog'
+    if Path(models_dir).resolve() != Path(entry['files'][0]['path']).resolve().parent:
+        return f'models folder override {models_dir}'
+    return None
 
 
 def next_retry_delay(previous_s, first_s=.25, longest_s=10.):
@@ -132,7 +160,7 @@ def load_controls(path, previous):
         raise ValueError('Unsupported control schema')
     if value.get('tracker') not in ('mercury', 'mercury_nview'):
         raise ValueError('Unknown tracker')
-    if value.get('model', 'stock') not in MODEL_CHOICES:
+    if value.get('model', 'stock') not in (*MODEL_CHOICES, AUTO_MODEL):
         raise ValueError('Unknown model')
     for key, default in [('min_confidence', .3), ('smoothing', .2)]:
         number = value.get(key, default)
@@ -154,7 +182,9 @@ def load_controls(path, previous):
     if type(value.get('phase_filter', 'bright')) is not str or value.get('phase_filter', 'bright') not in ('bright','raw'):
         raise ValueError('Invalid phase filter')
     mercury_optimizer_controls(value)
-    for key in ('nview_parameters', 'mercury_parameters'):
+    if value.get('umetrack_finder', 'stock') not in ('stock', 'e42b'):
+        raise ValueError('umetrack_finder must be stock or e42b')
+    for key in ('nview_parameters', 'mercury_parameters', 'umetrack_parameters'):
         native = value.get(key, {})
         if not isinstance(native, dict) or any(type(k) is not str or not isinstance(v, (int, float)) or
                                                not np.isfinite(v) for k, v in native.items()):
@@ -176,7 +206,8 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
     file_model = read_model_choice(model_path)
     if file_model is not None:
         controls = dict(controls, model=file_model)
-    active_model = controls.get('model', 'stock')
+    active_model = '' if controls.get('model', 'stock') == AUTO_MODEL else controls.get('model', 'stock')
+    auto_model = None
     cameras, rig_source = load_rig_with_source(explicit_path=calibration, fallback_path=fallback_calibration)
     print(f'camera rig: {rig_source}', flush=True)
     source = CameraAccessSource(cameras, max_age_ms=live_max_age_ms,
@@ -191,7 +222,8 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
         print(f'hand-ray device config: {ray_source}', flush=True)
         hand_ray_sender = HandRaySender(ray_head_from_camera, pinch_begin_m, pinch_end_m,
                                         min_confidence=pinch_min_confidence)
-    backend, last_config, was_paused = None, None, False
+    backend, last_config, was_paused, mercury_path = None, None, False, None
+    next_controls_check = 0.
     started, next_frame = time.monotonic(), time.monotonic()
     status_file = StatusFile()
     status_file.write('starting', 'starting', model=active_model)
@@ -199,6 +231,20 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
     model_stamp = controls_stamp(model_path)
     hand_status = (HandStatus(), HandStatus())
     errors, retry_delay, retry_at = ErrorLog(), 0., 0.
+    core, head = None, None
+    install_root = Path(__file__).resolve().parents[2]
+    try:
+        from .core import Core
+        core = Core()
+        print(f'core library {core.version} ({core.path})', flush=True)
+    except (OSError, RuntimeError) as error:
+        print(f'core library not loaded ({error}): no model checks, no head poses', flush=True)
+    if core is not None:
+        try:
+            head = core.head_start()
+        except RuntimeError as error:
+            print(f'head poses: {error}', flush=True)
+    head_sets, head_hits = 0, 0
 
     def working():
         nonlocal retry_delay
@@ -207,6 +253,8 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
         if line:
             print(line, flush=True)
 
+    gc.collect()
+    gc.freeze()
     while time.monotonic() - started < duration:
         now = time.monotonic()
         if fps > 0:
@@ -217,23 +265,30 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
         record = {'hands': []}
         force_status = False
         try:
-            new_stamp = controls_stamp(controls_path)
-            controls_changed = new_stamp != stamp
-            if controls_changed:
-                loaded = load_controls(controls_path, controls)
-                if loaded is not controls:
-                    stamp = new_stamp
-                controls = loaded
-            new_model_stamp = controls_stamp(model_path)
-            model_changed = new_model_stamp != model_stamp
-            if model_changed:
-                model_stamp = new_model_stamp
-                choice = read_model_choice(model_path)
-                if choice is not None:
-                    controls = dict(controls, model=choice)
+            controls_changed = model_changed = False
+            if now >= next_controls_check:
+                next_controls_check = now + CONTROLS_POLL_S
+                new_stamp = controls_stamp(controls_path)
+                controls_changed = new_stamp != stamp
+                if controls_changed:
+                    loaded = load_controls(controls_path, controls)
+                    if loaded is not controls:
+                        stamp = new_stamp
+                    controls = loaded
+                new_model_stamp = controls_stamp(model_path)
+                model_changed = new_model_stamp != model_stamp
+                if model_changed:
+                    model_stamp = new_model_stamp
+                    choice = read_model_choice(model_path)
+                    if choice is not None:
+                        controls = dict(controls, model=choice)
             if now < retry_at and not (controls_changed or model_changed):
                 raise RetryPending(errors.message)
             active_model = controls.get('model', 'stock')
+            if active_model == AUTO_MODEL:
+                if auto_model is None or controls_changed or model_changed:
+                    auto_model = default_model(core, install_root)
+                active_model = auto_model
             orientation = int(controls.get('detector_orientation_degrees', detector_orientation))
             native_parameters = mercury_optimizer_controls(controls)
             for camera in cameras.values():
@@ -258,23 +313,60 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
                           tuple(sorted(controls.get('nview_parameters', {}).items()))
                           if controls['tracker'] == 'mercury_nview' else None,
                           tuple(sorted(controls.get('mercury_parameters', {}).items())),
-                          active_model, str(models_dir))
+                          active_model, str(models_dir),
+                          (controls.get('umetrack_finder', 'stock'),
+                           tuple(sorted(controls.get('umetrack_parameters', {}).items())))
+                          if active_model == 'umetrack' else None)
                 guards = {**SHIPPED_GUARDS, **{k: float(v) for k, v in controls.get('mercury_parameters', {}).items()}}
                 if config != last_config:
                     if backend is not None:
                         status_file.write('starting', f'loading {active_model} model', model=active_model)
                         backend.close()
                     backend = None
-                    print(f'loading tracker={controls["tracker"]} model={active_model} ({models_dir})', flush=True)
-                    if controls['tracker'] == 'mercury_nview':
+                    if core is not None:
+                        problem = core.model_problem(install_root, active_model,
+                                                     None if active_model == 'umetrack' else models_dir)
+                        if problem:
+                            raise RuntimeError(problem)
+                    if active_model == 'umetrack':
+                        if core is None:
+                            raise RuntimeError('UmeTrack needs the native core (build/lib/libfht_core.so)')
+                        from .hybrid_core import CoreHybridBackend
+                        finder = controls.get('umetrack_finder', 'stock')
+                        print(f'loading UmeTrack with the {finder} finder', flush=True)
+                        backend = CoreHybridBackend(
+                            core, install_root, cameras, finder=finder,
+                            mercury_parameters={'min_detection_confidence': float(controls['min_confidence']),
+                                                **native_parameters, **guards},
+                            external_roi=acquisition_controls(controls),
+                            umetrack_parameters=controls.get('umetrack_parameters', {}),
+                            head_from_reference=guard_head_from_camera)
+                        mercury_path = 'core'
+                        print(f'UmeTrack through the core: {backend.info["library"]}', flush=True)
+                    elif controls['tracker'] == 'mercury_nview':
                         from .mercury_nview import NViewBackend, DEFAULT_VIEWS
-                        backend = NViewBackend(cameras=cameras, views=[c for c in DEFAULT_VIEWS if c in selected],
-                                               models_dir=models_dir,
-                                               external_roi=acquisition_controls(controls),
-                                               parameters={'min_detection_confidence': float(controls['min_confidence']),
-                                                           **native_parameters, **guards,
-                                                           **{k: float(v) for k, v in controls.get('nview_parameters', {}).items()}},
-                                               head_from_reference=guard_head_from_camera)
+                        views = [c for c in DEFAULT_VIEWS if c in selected]
+                        parameters = {'min_detection_confidence': float(controls['min_confidence']),
+                                      **native_parameters, **guards,
+                                      **{k: float(v) for k, v in controls.get('nview_parameters', {}).items()}}
+                        why = core_path_problem(core, install_root, active_model, models_dir)
+                        if why is None:
+                            from .mercury_core import CoreNViewBackend
+                            try:
+                                backend = CoreNViewBackend(core, install_root, active_model, cameras, views=views,
+                                                           parameters=parameters,
+                                                           external_roi=acquisition_controls(controls),
+                                                           head_from_reference=guard_head_from_camera)
+                                mercury_path = 'core'
+                                print(f'Mercury through the core: {backend.info["library"]}', flush=True)
+                            except RuntimeError as error:
+                                why = str(error)
+                        if backend is None:
+                            print(f'Mercury through the fhm_* library ({why})', flush=True)
+                            backend = NViewBackend(cameras=cameras, views=views, models_dir=models_dir,
+                                                   external_roi=acquisition_controls(controls),
+                                                   parameters=parameters, head_from_reference=guard_head_from_camera)
+                            mercury_path = 'fhm'
                     else:
                         from .mercury import MercuryBackend
                         backend = MercuryBackend(camera_pairs=pairs, cameras=cameras,
@@ -283,11 +375,19 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
                                                  parameters={'min_detection_confidence': float(controls['min_confidence']),
                                                              **native_parameters, **guards},
                                                  head_from_reference=guard_head_from_camera)
+                        mercury_path = 'fhm'
                     last_config = config
                     force_status = True
                 source_stamp, images = source.read(selected)
-                record.update(backend.process(images, cameras, source_stamp))
+                head_pose = head.at(source_stamp) if head is not None else None
+                if getattr(backend, 'uses_head_pose', False):
+                    record.update(backend.process(images, cameras, source_stamp, head=head_pose))
+                else:
+                    record.update(backend.process(images, cameras, source_stamp))
                 record['source_timestamp_ns'] = source_stamp
+                if head is not None:
+                    head_sets += 1
+                    head_hits += head_pose is not None
         except RetryPending as pending:
             record.update(status='worker_error', error=str(pending), hands=[])
         except TimeoutError as error:
@@ -306,7 +406,7 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
         else:
             working()
         if hand_ray_sender is not None:
-            hand_ray_sender.process(record)
+            hand_ray_sender.process(record, model=active_model)
         hands = [None, None]
         for hand in record.get('hands') or []:
             if hand.get('hand_id') in (0, 1) and hand.get('valid', True):
@@ -316,9 +416,16 @@ def run(controls_path, calibration='auto', duration=60, fps=0, detector_orientat
         frame_now = time.monotonic()
         shown = [hand_status[side].update('too_dark' if too_dark else frame_status(hands[side], qualities[side]),
                                           frame_now) for side in (0, 1)]
-        status_file.update(record, source, shown, model=active_model, force=force_status)
+        extra = {'mercury_path': mercury_path}
+        if head is not None:
+            stats = head.stats()
+            extra.update(head_pose_hz=round(stats['rate_hz'], 1),
+                         head_pose_coverage=round(head_hits / head_sets, 3) if head_sets else None)
+        status_file.update(record, source, shown, model=active_model, force=force_status, extra=extra)
     if backend is not None:
         backend.close()
+    if head is not None:
+        head.close()
     source.close()
     status_file.write('stopped', 'stopped', model=active_model)
 

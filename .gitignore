@@ -9,6 +9,7 @@ __pycache__/
 
 /models/fp16/
 /models/e42b-fp16/
+/addons/
 
 /calibration/frame-camera-rig.json
 .idea/

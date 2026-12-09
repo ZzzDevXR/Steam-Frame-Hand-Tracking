@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "mercury-stock",
+  "display_name": "Stock",
+  "description": "Monado's Mercury hand tracking models, as published (fp16 copies of the fp32 originals).",
+  "aliases": ["stock"],
+  "backend": "mercury",
+  "roles": ["finder", "tracker"],
+  "files": [
+    {
+      "path": "../fp16/grayscale_detection_160x160.onnx",
+      "sha256": "bfa452bf3a4210ebde26615a5708301b562e6a7fe01fa849edb4ac1b1a977237",
+      "role": "detector"
+    },
+    {
+      "path": "../fp16/grayscale_keypoint_jan18.onnx",
+      "sha256": "0ce8a78f96a111375c2b3c4d51def920c9081b51d103b16299312662d4f519fa",
+      "role": "keypoints"
+    }
+  ],
+  "license": {
+    "spdx": "LicenseRef-Mercury-Models",
+    "asset": "main",
+    "redistributable": "with-credit"
+  },
+  "provenance": {
+    "kind": "derived",
+    "from": "https://gitlab.freedesktop.org/monado/utilities/hand-tracking-models @ 37a8a81bc8f433ac6cbdf2471909d2bac74beca1",
+    "authors": "Moshi Turner, Collabora, Ltd.",
+    "recipe": "models/fetch_models.py --fp16 (float16 conversion of models/fp32, converter pinned by requirements-tools.lock)",
+    "sources": [
+      {
+        "path": "../fp32/grayscale_detection_160x160.onnx",
+        "sha256": "1f1a039a266e13dc186bb884430ebd9c8216bdda680ab08a533d4c671f27ed36"
+      },
+      {
+        "path": "../fp32/grayscale_keypoint_jan18.onnx",
+        "sha256": "40c0daa598cedb993b54fff17685231b7465d6db342656c401b01c2029efd1d5"
+      }
+    ]
+  },
+  "runtime": {
+    "onnxruntime": ">=1.22",
+    "precision": "fp16",
+    "views": [2, 4]
+  }
+}

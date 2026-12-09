@@ -6,6 +6,9 @@ Runs the hand tracking on the Frame: Frame Camera Access -> Mercury -> frame_han
   ./run.sh             live cameras, hand ray on, until --duration (default 1 h) or Ctrl-C
 Options: --tracker nview|two (default: $FHT_TRACKER, else nview: the N-view fork on all four tracking cameras;
          two: Mercury on the SLAM pair),
+         --model stock|e42b|umetrack|auto (default: $FHT_MODEL, else the panel's choice, else auto: UmeTrack when
+         its add-on is installed and can run, else stock; umetrack is the non-commercial UmeTrack add-on: Mercury
+         finds the hands, UmeTrack follows them on the SLAM pair),
          --duration SECONDS, --no-hand-ray,
          --calibration FILE (default: $FHT_CALIBRATION, else auto: live /persist/xrservice.json ->
          saved cache ~/.config/frame-hand-tracking/calibration.json -> calibration/estimated-calibration.json),
@@ -44,13 +47,14 @@ if [[ -z $model ]]; then
   model_file=${XDG_CONFIG_HOME:-$HOME/.config}/frame-hand-tracking/model
   if [[ -f $model_file ]]; then
     read -r saved_model < "$model_file" || true
-    case ${saved_model,,} in stock|e42b) model=${saved_model,,};; esac
+    case ${saved_model,,} in stock|e42b|umetrack) model=${saved_model,,};; esac
   fi
 fi
-model=${model:-stock}
-case $model in stock|e42b) ;; *) echo "--model must be stock or e42b" >&2; exit 2;; esac
+model=${model:-auto}
+case $model in stock|e42b|umetrack|auto) ;; *) echo "--model must be stock, e42b, umetrack or auto" >&2; exit 2;; esac
 
 export FHL_MERCURY_LIBRARY=${FHL_MERCURY_LIBRARY:-$root/build/lib/libframehand_mercury_v10.so}
+export FHL_CORE_LIBRARY=${FHL_CORE_LIBRARY:-$root/build/lib/libfht_core.so}
 export FHL_MERCURY_MODELS_DIR=${FHL_MERCURY_MODELS_DIR:-$root/models/fp16}
 export FHL_MERCURY_MODELS_E42B_DIR=${FHL_MERCURY_MODELS_E42B_DIR:-$root/models/e42b-fp16}
 export FHL_KEYPOINT_IS_HAND_MIN=${FHL_KEYPOINT_IS_HAND_MIN:-0.90}
@@ -65,7 +69,7 @@ unset LD_PRELOAD PYTHONHOME
 
 test "$(uname -m)" = aarch64 || { echo 'Run on the Frame (Linux aarch64).' >&2; exit 2; }
 test -x "$python" || { echo "Python runtime missing ($python): bash scripts/setup-python.sh" >&2; exit 2; }
-test -f "$FHL_MERCURY_LIBRARY" || { echo "Mercury library missing: mercury/build.sh" >&2; exit 2; }
+test -f "$FHL_MERCURY_LIBRARY" || { echo "Mercury library missing: backends/mercury/build.sh" >&2; exit 2; }
 test -d "$FHL_MERCURY_MODELS_DIR" || { echo "Models missing: runtime/bin/python3 models/fetch_models.py --fp16" >&2; exit 2; }
 if [[ $calibration != auto ]]; then
   test -f "$calibration" || { echo "Camera rig missing: $calibration" >&2; exit 2; }

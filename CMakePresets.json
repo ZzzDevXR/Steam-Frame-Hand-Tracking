@@ -1,0 +1,69 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/cmake-${presetName}",
+      "cacheVariables": {
+        "FHT_BUILD_CORE": "ON",
+        "FHT_ALLOW_NONCOMMERCIAL": "OFF",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "dev",
+      "displayName": "Development (Debug, tests, any Linux)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FHT_BUILD_TESTS": "ON",
+        "FHT_CPU": "generic",
+        "FHT_OUTPUT_DIR": "${sourceDir}/build/cmake-dev/out"
+      }
+    },
+    {
+      "name": "frame",
+      "displayName": "Steam Frame (Release, tests, the release's build/lib and build/bin)",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "FHT_BUILD_TESTS": "ON", "FHT_CPU": "frame" }
+    },
+    {
+      "name": "release-mit",
+      "displayName": "Main release asset (MIT; no non-commercial parts)",
+      "inherits": "frame",
+      "cacheVariables": { "FHT_BUILD_TESTS": "OFF", "FHT_ALLOW_NONCOMMERCIAL": "OFF" }
+    },
+    {
+      "name": "frame-umetrack",
+      "displayName": "Steam Frame with the UmeTrack add-on (non-commercial, CC BY-NC 4.0; never the MIT release)",
+      "inherits": "frame",
+      "cacheVariables": { "FHT_ALLOW_NONCOMMERCIAL": "ON", "FHT_OUTPUT_DIR": "${sourceDir}/build/cmake-frame-umetrack/out" }
+    },
+    {
+      "name": "ci-aarch64",
+      "displayName": "CI on an arm64 runner",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "FHT_BUILD_TESTS": "ON",
+        "FHT_CPU": "frame",
+        "FHT_OUTPUT_DIR": "${sourceDir}/build/cmake-ci-aarch64/out"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "frame", "configurePreset": "frame" },
+    { "name": "release-mit", "configurePreset": "release-mit" },
+    { "name": "frame-umetrack", "configurePreset": "frame-umetrack" },
+    { "name": "ci-aarch64", "configurePreset": "ci-aarch64" }
+  ],
+  "testPresets": [
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
+    { "name": "frame", "configurePreset": "frame", "output": { "outputOnFailure": true } },
+    { "name": "frame-umetrack", "configurePreset": "frame-umetrack", "output": { "outputOnFailure": true } },
+    { "name": "ci-aarch64", "configurePreset": "ci-aarch64", "output": { "outputOnFailure": true } }
+  ]
+}

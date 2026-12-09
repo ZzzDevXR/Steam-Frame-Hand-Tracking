@@ -29,6 +29,8 @@
 #include "hand_pose.h"
 #include "hand_ray_model.h"
 #include "hand_skeleton.h"
+#include "head_pose_sender.h"
+#include "wrist_button.h"
 
 using namespace vr;
 
@@ -109,6 +111,8 @@ struct Settings {
   bool system_gesture = true;
   double point_min_palm_deg = 35, point_max_down_deg = 55, point_hide_ms = 350;
   double system_enter_deg = 30, system_max_view_deg = 42, system_arm_ms = 250, system_hold_ms = 5000;
+  int wrist_button = 1, wrist_button_hand = 0;
+  double wrist_button_hold_ms = 1200, wrist_button_radius_mm = 30, wrist_button_face_deg = 70;
   double gaze_yaw_offset_deg = 0, gaze_pitch_offset_deg = 0;
   double gaze_blink_openness = 0.35;
   int gaze_stale_ms = 250;
@@ -162,6 +166,11 @@ struct Settings {
         {"systemEnterDeg", &system_enter_deg, nullptr, nullptr, 0, 90},
         {"systemArmMs", &system_arm_ms, nullptr, nullptr, 0, 2000},
         {"systemHoldMs", &system_hold_ms, nullptr, nullptr, 0, 15000},
+        {"wristButton", nullptr, &wrist_button, nullptr, 0, 2},
+        {"wristButtonHand", nullptr, &wrist_button_hand, nullptr, 0, 1},
+        {"wristButtonHoldMs", &wrist_button_hold_ms, nullptr, nullptr, 200, 5000},
+        {"wristButtonRadiusMm", &wrist_button_radius_mm, nullptr, nullptr, 10, 80},
+        {"wristButtonFaceDeg", &wrist_button_face_deg, nullptr, nullptr, 20, 180},
         {"pinchRewindMs", nullptr, &pinch_rewind_ms, nullptr, 0, 300},
         {"pinchReleaseHoldMs", nullptr, &pinch_release_hold_ms, nullptr, 0, 1000},
         {"handSkeleton", nullptr, nullptr, &hand_skeleton, 0, 1},
@@ -374,7 +383,9 @@ class HandDevice : public ITrackedDeviceServerDriver {
     p->SetStringProperty(container_, Prop_ControllerType_String, "frame_hand_ray");
     p->SetStringProperty(container_, Prop_InputProfilePath_String,
                          "{frame_hand_ray}/input/frame_hand_ray_profile.json");
-    p->SetStringProperty(container_, Prop_RenderModelName_String, "{frame_hand_ray}/rendermodels/frame_hand_ray_none");
+    p->SetStringProperty(container_, Prop_RenderModelName_String,
+                         right_ ? "{frame_hand_ray}/rendermodels/frame_hand_ray_none_right"
+                                : "{frame_hand_ray}/rendermodels/frame_hand_ray_none_left");
     p->SetInt32Property(container_, Prop_DeviceClass_Int32, TrackedDeviceClass_Controller);
     p->SetInt32Property(container_, Prop_ControllerRoleHint_Int32, TrackedControllerRole_OptOut);
     p->SetBoolProperty(container_, Prop_NeverTracked_Bool, false);
@@ -415,7 +426,12 @@ class HandDevice : public ITrackedDeviceServerDriver {
     return VRInitError_None;
   }
   void Deactivate() override { object_id_ = k_unTrackedDeviceIndexInvalid; }
-  void EnterStandby() override {}
+  void EnterStandby() override {
+    if (!connected_ || !lost_) return;
+    driver_log("%s standby: gives up its role until the hand is seen again", serial());
+    set_connected(false, now_raw_ns());
+    lost_ = false;
+  }
   void* GetComponent(const char*) override { return nullptr; }
   void DebugRequest(const char*, char* response, uint32_t size) override {
     if (size) response[0] = 0;
@@ -516,9 +532,14 @@ class HandDevice : public ITrackedDeviceServerDriver {
     const bool lost_long = now_ns - last_valid_ns_ > int64_t(settings_.lost_ms) * 1'000'000;
     if (!connected_ && valid_streak_ >= settings_.connect_packets && !yielded_)
       set_connected(true, now_ns);
-    else if (connected_ && (lost_long || yielded_))
+    else if (connected_ && yielded_)
       set_connected(false, now_ns);
-    if (!connected_) {
+    const bool lost = connected_ && (lost_long || (lost_ && valid_streak_ < settings_.connect_packets));
+    if (lost != lost_) {
+      lost_ = lost;
+      driver_log("%s %s", serial(), lost ? "lost: keeps its role, pose out of range" : "tracked again");
+    }
+    if (!connected_ || lost) {
       anchor_filter_.reset();
       direction_filter_.reset();
       last_capture_ns_ = 0;
@@ -531,10 +552,12 @@ class HandDevice : public ITrackedDeviceServerDriver {
     }
 
     pose_.deviceIsConnected = connected_;
-    pose_.poseIsValid = connected_;
-    pose_.result = connected_ ? TrackingResult_Running_OK : TrackingResult_Uninitialized;
+    pose_.poseIsValid = connected_ && !lost;
+    pose_.result = !connected_ ? TrackingResult_Uninitialized
+                   : lost      ? TrackingResult_Running_OutOfRange
+                               : TrackingResult_Running_OK;
     const bool tracking = now_ns - last_valid_ns_ < 100'000'000;
-    if (connected_ && tracking) {
+    if (connected_ && !lost && tracking) {
       shown_origin_ = origin_;
       shown_direction_ = direction_;
       const double gain = settings_.predict_gain * trust_;
@@ -557,12 +580,13 @@ class HandDevice : public ITrackedDeviceServerDriver {
       driver_log("%s reports the %s pose", serial(), use_hand ? "hand" : "ray");
       reported_hand_pose_ = use_hand;
     }
-    const bool system_press = connected_ && system_button;
-    const bool click = connected_ && pinch_ && use != fhr::PinchUse::System && !system_press;
+    const bool active = connected_ && !lost;
+    const bool system_press = active && system_button;
+    const bool click = active && pinch_ && use != fhr::PinchUse::System && !system_press;
     const bool own_click = pinch_ && (use == fhr::PinchUse::Click || use == fhr::PinchUse::None);
-    const bool laser_click = connected_ && own_click && laser_ && !laser_wait_release_;
+    const bool laser_click = active && own_click && laser_ && !laser_wait_release_;
     fhr::Xform reported{};
-    if (connected_) {
+    if (active) {
       const fhr::Vec3 base_origin = shown_origin_;
       const fhr::Vec3 base_direction = shown_direction_;
       history_.push_back({now_ns, base_origin, base_direction});
@@ -594,15 +618,15 @@ class HandDevice : public ITrackedDeviceServerDriver {
       history_.clear();
       offset_weight_ = 0;
     }
-    const bool hide_ray = connected_ && !use_hand && !may_point;
+    const bool hide_ray = active && !use_hand && !may_point;
     if (hide_ray) {
       pose_.poseIsValid = false;
       pose_.result = TrackingResult_Running_OutOfRange;
     }
-    const bool pose_valid_now = connected_ && !hide_ray;
+    const bool pose_valid_now = active && !hide_ray;
     if (pose_valid_now && !was_pose_valid_) pose_valid_since_ns_ = now_ns;
     was_pose_valid_ = pose_valid_now;
-    if (connected_ && hide_ray != reported_hidden_) {
+    if (active && hide_ray != reported_hidden_) {
       driver_log("%s ray %s", serial(), hide_ray ? "hidden (the hand is not pointing)" : "shown");
       reported_hidden_ = hide_ray;
     }
@@ -617,12 +641,12 @@ class HandDevice : public ITrackedDeviceServerDriver {
       reported_click_ = click;
     }
     if (laser_click != reported_laser_click_) reported_laser_click_ = laser_click;
-    const bool fist = connected_ && have_skeleton_ && grip_.on();
+    const bool fist = active && have_skeleton_ && grip_.on();
     if (fist != reported_fist_) {
       driver_log("%s fist %s (curl %.2f)", serial(), fist ? "closed" : "open", curl_);
       reported_fist_ = fist;
     }
-    const bool can_claim = connected_ && laser_ && !hide_ray && (now_ns - pose_valid_since_ns_ >= kPoseWarmupNs);
+    const bool can_claim = active && laser_ && !hide_ray && (now_ns - pose_valid_since_ns_ >= kPoseWarmupNs);
     const bool pointing = can_claim && now_ns >= rearm_pointing_until_ns_;
     bool switch_hand = false;
     if (can_claim) {
@@ -648,11 +672,11 @@ class HandDevice : public ITrackedDeviceServerDriver {
       driver_log("%s %s the laser", serial(), pointing ? "carries" : "hands over");
       reported_pointing_ = pointing;
     }
-    const float trigger = click ? 1.0f : connected_ ? float(std::min(pinch_value_, 0.6)) : 0.0f;
-    const float grip = fist                           ? 1.0f
-                       : connected_ && have_skeleton_ ? float(std::min(fhr::ramp(curl_, 0.95, 0.45), 0.6))
-                                                      : 0.0f;
-    const bool ready = connected_ && tracking && trust_ > 0;
+    const float trigger = click ? 1.0f : active ? float(std::min(pinch_value_, 0.6)) : 0.0f;
+    const float grip = fist                       ? 1.0f
+                       : active && have_skeleton_ ? float(std::min(fhr::ramp(curl_, 0.95, 0.45), 0.6))
+                                                  : 0.0f;
+    const bool ready = active && tracking && trust_ > 0;
     auto* in = VRDriverInput();
     in->UpdateBooleanComponent(trigger_click_, click, 0);
     in->UpdateScalarComponent(trigger_value_, trigger, 0);
@@ -780,6 +804,7 @@ class HandDevice : public ITrackedDeviceServerDriver {
   int64_t last_valid_ns_ = 0, last_capture_ns_ = 0;
   bool connected_ = false, pinch_ = false, reported_click_ = false, reported_laser_click_ = false;
   bool yielded_ = false;
+  bool lost_ = false;
   int priority_ = 0;
   int64_t rearm_pointing_until_ns_ = 0;
   int64_t pose_valid_since_ns_ = 0;
@@ -861,7 +886,17 @@ class Provider : public IServerTrackedDeviceProvider {
     if (hmd.bPoseIsValid) {
       const auto& m = hmd.mDeviceToAbsoluteTracking.m;
       const double r[3][3] = {{m[0][0], m[0][1], m[0][2]}, {m[1][0], m[1][1], m[1][2]}, {m[2][0], m[2][1], m[2][2]}};
-      history_.push(now, {{m[0][3], m[1][3], m[2][3]}, fhr::quat_from_matrix(r)});
+      const fhr::Pose head{{m[0][3], m[1][3], m[2][3]}, fhr::quat_from_matrix(r)};
+      history_.push(now, head);
+      head_sender_.send(now, now, head, true, hmd.eTrackingResult == TrackingResult_Running_OK);
+    } else {
+      head_sender_.send(now, now, fhr::Pose{}, false, false);
+    }
+    if (now - head_logged_ns_ > 60'000'000'000LL) {
+      head_logged_ns_ = now;
+      driver_log("head poses to the tracker (@%s): %llu sent, %llu while nobody listened, %llu dropped",
+                 FHT_HEAD_SOCKET_NAME, (unsigned long long)head_sender_.sent(),
+                 (unsigned long long)head_sender_.no_listener(), (unsigned long long)head_sender_.dropped());
     }
     fhr::Packet packet;
     int64_t received = 0;
@@ -886,8 +921,9 @@ class Provider : public IServerTrackedDeviceProvider {
     bool laser[2] = {true, true};
     if (have && packet.sequence != posed_sequence_) {
       posed_sequence_ = packet.sequence;
+      update_wrist_mode(packet);
       fhr::PoseParams pp;
-      pp.system_enabled = settings_.system_gesture;
+      pp.system_enabled = palm_system();
       pp.point_min_palm_deg = settings_.point_min_palm_deg;
       pp.point_max_down_deg = settings_.point_max_down_deg;
       pp.point_hide_s = settings_.point_hide_ms * 1e-3;
@@ -915,7 +951,7 @@ class Provider : public IServerTrackedDeviceProvider {
         const fhr::Ray ray = fhr::hand_ray(head, h, i == 1, settings_.ray);
         const double pitch = std::asin(std::clamp(ray.direction.y, -1.0, 1.0)) * 180 / M_PI;
         poses_[i].update(h.joints_head, h.pinch, packet.capture_raw_ns, pp, pitch);
-        const bool holding = settings_.system_gesture && poses_[i].pinch_use() == fhr::PinchUse::System;
+        const bool holding = palm_system() && poses_[i].pinch_use() == fhr::PinchUse::System;
         if (holding && !holding_[i]) {
           driver_log("%s hand: system pinch, held %.1f s presses the system button", i ? "right" : "left",
                      pp.system_hold_s);
@@ -947,6 +983,7 @@ class Provider : public IServerTrackedDeviceProvider {
                                         : "; the pointing pose ended");
         }
       }
+      update_wrist_button(packet);
     }
     bool may_point[2] = {false, false}, system_button[2] = {false, false};
     double look_deg[2] = {-1, -1};
@@ -963,11 +1000,12 @@ class Provider : public IServerTrackedDeviceProvider {
         continue;
       }
       use[i] = poses_[i].pinch_use();
-      if (use[i] == fhr::PinchUse::System && !settings_.system_gesture) use[i] = fhr::PinchUse::Click;
-      system_button[i] = settings_.system_gesture && poses_[i].system_pressed();
+      if (use[i] == fhr::PinchUse::System && !palm_system()) use[i] = fhr::PinchUse::Click;
+      system_button[i] = palm_system() && poses_[i].system_pressed();
       may_point[i] = intent_[i].shown();
       look_deg[i] = intent_[i].look_deg();
     }
+    if (wrist_mode_ && wrist_button_.pressed(now)) system_button[settings_.wrist_button_hand] = true;
     if (settings_.single_ray) {
       if (have && packet.sequence != selected_sequence_) {
         selected_sequence_ = packet.sequence;
@@ -1066,7 +1104,10 @@ class Provider : public IServerTrackedDeviceProvider {
       case VREvent_TrackedDeviceRoleChanged:
         for (auto& hand : hands_)
           if (hand) hand->schedule_switch_pulse(now + HandDevice::kSwitchEventDelayNs);
-        driver_log("SteamVR changed a hand role (device %u)", e.trackedDeviceIndex);
+        ++role_changes_;
+        driver_log("SteamVR changed a hand role (device %u; %llu since SteamVR started: each reloads every app's "
+                   "bindings)",
+                   e.trackedDeviceIndex, (unsigned long long)role_changes_);
         break;
       case VREvent_ActionBindingReloaded:
       case VREvent_Input_BindingLoadSuccessful:
@@ -1255,6 +1296,58 @@ class Provider : public IServerTrackedDeviceProvider {
   void LeaveStandby() override {}
 
  private:
+  bool palm_system() const { return settings_.system_gesture && !wrist_mode_; }
+
+  void update_wrist_mode(const fhr::Packet& packet) {
+    bool any = false, umetrack = false;
+    for (const fhr::HandSample& h : packet.hands) {
+      if (!h.valid) continue;
+      any = true;
+      umetrack = umetrack || (h.flags & fhr::kHandUmeTrack);
+    }
+    if (any) umetrack_ = umetrack;
+    const bool mode = settings_.wrist_button == 2 || (settings_.wrist_button == 1 && umetrack_);
+    if (mode == wrist_mode_) return;
+    wrist_mode_ = mode;
+    wrist_button_.reset();
+    if (mode)
+      driver_log("system button: the button on the %s wrist (touch it with the other index finger, hold %.1f s)%s",
+                 settings_.wrist_button_hand ? "right" : "left", settings_.wrist_button_hold_ms * 1e-3,
+                 settings_.wrist_button == 2 ? "" : ": UmeTrack tracks the hands");
+    else
+      driver_log("system button: the palm pinch%s", settings_.system_gesture ? "" : " (off: systemGesture 0)");
+  }
+
+  void update_wrist_button(const fhr::Packet& packet) {
+    if (!wrist_mode_) return;
+    const int w = settings_.wrist_button_hand, f = 1 - w;
+    const auto trusted = [&](const fhr::HandSample& h) {
+      return h.valid && h.has_joints && (settings_.wrist_button == 2 || (h.flags & fhr::kHandTracked));
+    };
+    const bool ok = trusted(packet.hands[w]) && trusted(packet.hands[f]);
+    fhr::WristButtonParams p;
+    p.enter_m = settings_.wrist_button_radius_mm * 1e-3;
+    p.exit_m = p.enter_m + 0.012;
+    p.face_deg = settings_.wrist_button_face_deg;
+    p.hold_s = settings_.wrist_button_hold_ms * 1e-3;
+    const char* wrist = w ? "right" : "left";
+    switch (wrist_button_.update(packet.capture_raw_ns, ok ? &packet.hands[w].joints_head : nullptr, w == 1,
+                                 ok ? &packet.hands[f].joints_head : nullptr, p)) {
+      case fhr::WristButton::Event::Touched:
+        driver_log("wrist button: touched on the %s wrist (fingertip %.1f cm from it), held %.1f s presses", wrist,
+                   wrist_button_.distance_m() * 100, p.hold_s);
+        break;
+      case fhr::WristButton::Event::Released:
+        driver_log("wrist button: let go after %.1f s: no press", wrist_button_.released_after_s());
+        break;
+      case fhr::WristButton::Event::Pressed:
+        driver_log("wrist button: pressed the system button");
+        break;
+      case fhr::WristButton::Event::None:
+        break;
+    }
+  }
+
   void send_outline(int64_t now, const bool laser[2], const fhr::PinchUse use[2]) {
     if (outline_fd_ < 0) return;
     fho::Packet p;
@@ -1266,10 +1359,17 @@ class Provider : public IServerTrackedDeviceProvider {
       if (!h.valid) continue;
       for (int j = 0; j < fhr::kXrJoints; ++j)
         h.joints[j] = {float(joints[j].x), float(joints[j].y), float(joints[j].z)};
-      const bool hold = settings_.system_gesture && use[i] == fhr::PinchUse::System;
+      const bool hold = palm_system() && use[i] == fhr::PinchUse::System;
       h.flags = (laser[i] ? fho::kLaser : 0) | (poses_[i].pose() == fhr::HandPose::System ? fho::kSystemArmed : 0) |
                 (hold && poses_[i].system_fired() ? fho::kSystemDown : 0);
       h.hold = hold ? uint8_t(std::lround(poses_[i].system_progress() * 255)) : 0;
+      if (wrist_mode_ && i == settings_.wrist_button_hand) {
+        h.flags |= fho::kWristButton;
+        if (wrist_button_.touching()) {
+          h.flags |= fho::kSystemArmed | (wrist_button_.fired() ? fho::kSystemDown : 0);
+          h.hold = uint8_t(std::lround(wrist_button_.progress() * 255));
+        }
+      }
     }
     uint8_t buf[fho::kBytes];
     fho::encode(p, buf);
@@ -1293,10 +1393,14 @@ class Provider : public IServerTrackedDeviceProvider {
   fhr::ControllerPresence presence_[2];
   bool holding_[2] = {false, false}, hold_fired_[2] = {false, false};
   double hold_progress_[2] = {0, 0};
+  fhr::WristButton wrist_button_;
+  bool umetrack_ = false, wrist_mode_ = false;
   Known known_[k_unMaxTrackedDeviceCount];
   int outline_fd_ = -1;
   uint32_t selected_sequence_ = 0, aged_sequence_ = 0, posed_sequence_ = 0;
-  int64_t tune_checked_ns_ = 0, tune_stamp_ = 0, age_logged_ns_ = 0, role_checked_ns_ = 0;
+  int64_t tune_checked_ns_ = 0, tune_stamp_ = 0, age_logged_ns_ = 0, role_checked_ns_ = 0, head_logged_ns_ = 0;
+  uint64_t role_changes_ = 0;
+  fhr::HeadPoseSender head_sender_;
   std::string roles_seen_ = "?";
   double age_sum_ = 0, sent_sum_ = 0, age_max_ = 0;
   int age_n_ = 0;

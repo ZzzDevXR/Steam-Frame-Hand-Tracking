@@ -1,0 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 ZzzDevXR
+ * SPDX-License-Identifier: CC-BY-NC-4.0 */
+{
+  global: fht_backend_entry;
+  local: *;
+};

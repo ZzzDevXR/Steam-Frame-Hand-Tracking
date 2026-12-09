@@ -1,0 +1,1600 @@
+{
+ "format": 1,
+ "about": "UmeTrack's image backbone for runtimes other than ONNX Runtime, written by backends/umetrack/export/split_backbone.py from source_graph. Tensors are numbered; 0 is one 96 x 96 crop (1 channel, 0..1). Convolutions are dense, square and evenly padded, with OIHW weights and a bias (BatchNorm folded in); relu 1 means a ReLU follows. The max pool rounds down. The head graphs (*_head_*.onnx) take the output tensor of every crop as `features`.",
+ "source_graph": "umetrack_2view_fp32.onnx",
+ "input": {
+  "tensor": 0,
+  "channels": 1,
+  "size": 96
+ },
+ "output": {
+  "tensor": 42,
+  "channels": 72,
+  "size": 6
+ },
+ "layers": [
+  {
+   "op": "conv",
+   "in": 0,
+   "out": 1,
+   "cin": 1,
+   "cout": 32,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.0.0.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.0.0.bias"
+  },
+  {
+   "op": "maxpool",
+   "in": 1,
+   "out": 2,
+   "kernel": 2,
+   "stride": 2,
+   "pad": 0
+  },
+  {
+   "op": "conv",
+   "in": 2,
+   "out": 3,
+   "cin": 32,
+   "cout": 32,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.1.0.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.1.0.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 3,
+   "out": 4,
+   "cin": 32,
+   "cout": 32,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.1.0.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.1.0.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 4,
+   "in2": 2,
+   "out": 5,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 5,
+   "out": 6,
+   "cin": 32,
+   "cout": 32,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.1.1.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.1.1.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 6,
+   "out": 7,
+   "cin": 32,
+   "cout": 32,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.1.1.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.1.1.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 7,
+   "in2": 5,
+   "out": 8,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 8,
+   "out": 9,
+   "cin": 32,
+   "cout": 64,
+   "kernel": 3,
+   "stride": 2,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.2.0.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.2.0.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 9,
+   "out": 10,
+   "cin": 64,
+   "cout": 64,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.2.0.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.2.0.conv2.bias"
+  },
+  {
+   "op": "conv",
+   "in": 8,
+   "out": 11,
+   "cin": 32,
+   "cout": 64,
+   "kernel": 1,
+   "stride": 2,
+   "pad": 0,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.bias"
+  },
+  {
+   "op": "add",
+   "in": 10,
+   "in2": 11,
+   "out": 12,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 12,
+   "out": 13,
+   "cin": 64,
+   "cout": 64,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.2.1.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.2.1.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 13,
+   "out": 14,
+   "cin": 64,
+   "cout": 64,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.2.1.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.2.1.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 14,
+   "in2": 12,
+   "out": 15,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 15,
+   "out": 16,
+   "cin": 64,
+   "cout": 64,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.2.2.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.2.2.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 16,
+   "out": 17,
+   "cin": 64,
+   "cout": 64,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.2.2.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.2.2.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 17,
+   "in2": 15,
+   "out": 18,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 18,
+   "out": 19,
+   "cin": 64,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 2,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.0.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.0.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 19,
+   "out": 20,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.0.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.0.conv2.bias"
+  },
+  {
+   "op": "conv",
+   "in": 18,
+   "out": 21,
+   "cin": 64,
+   "cout": 128,
+   "kernel": 1,
+   "stride": 2,
+   "pad": 0,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.bias"
+  },
+  {
+   "op": "add",
+   "in": 20,
+   "in2": 21,
+   "out": 22,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 22,
+   "out": 23,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.1.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.1.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 23,
+   "out": 24,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.1.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.1.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 24,
+   "in2": 22,
+   "out": 25,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 25,
+   "out": 26,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.2.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.2.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 26,
+   "out": 27,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.2.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.2.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 27,
+   "in2": 25,
+   "out": 28,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 28,
+   "out": 29,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.3.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.3.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 29,
+   "out": 30,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.3.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.3.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 30,
+   "in2": 28,
+   "out": 31,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 31,
+   "out": 32,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.4.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.4.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 32,
+   "out": 33,
+   "cin": 128,
+   "cout": 128,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.3.4.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.3.4.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 33,
+   "in2": 31,
+   "out": 34,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 34,
+   "out": 35,
+   "cin": 128,
+   "cout": 256,
+   "kernel": 3,
+   "stride": 2,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.4.0.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.4.0.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 35,
+   "out": 36,
+   "cin": 256,
+   "cout": 256,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.4.0.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.4.0.conv2.bias"
+  },
+  {
+   "op": "conv",
+   "in": 34,
+   "out": 37,
+   "cin": 128,
+   "cout": 256,
+   "kernel": 1,
+   "stride": 2,
+   "pad": 0,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.bias"
+  },
+  {
+   "op": "add",
+   "in": 36,
+   "in2": 37,
+   "out": 38,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 38,
+   "out": 39,
+   "cin": 256,
+   "cout": 256,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 1,
+   "weight": "_feature_extractor._image_backbone.0._layers.4.1.conv1.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.4.1.conv1.bias"
+  },
+  {
+   "op": "conv",
+   "in": 39,
+   "out": 40,
+   "cin": 256,
+   "cout": 256,
+   "kernel": 3,
+   "stride": 1,
+   "pad": 1,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.0._layers.4.1.conv2.weight",
+   "bias": "_feature_extractor._image_backbone.0._layers.4.1.conv2.bias"
+  },
+  {
+   "op": "add",
+   "in": 40,
+   "in2": 38,
+   "out": 41,
+   "relu": 1
+  },
+  {
+   "op": "conv",
+   "in": 41,
+   "out": 42,
+   "cin": 256,
+   "cout": 72,
+   "kernel": 1,
+   "stride": 1,
+   "pad": 0,
+   "relu": 0,
+   "weight": "_feature_extractor._image_backbone.1.weight",
+   "bias": "_feature_extractor._image_backbone.1.bias"
+  }
+ ],
+ "weights": {
+  "umetrack_weights_fp32.bin": {
+   "role": "weights_fp32",
+   "tensors": {
+    "_feature_extractor._image_backbone.0._layers.0.0.bias": {
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 0,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.0.0.weight": {
+     "dtype": "float32",
+     "shape": [
+      32,
+      1,
+      3,
+      3
+     ],
+     "offset": 128,
+     "length": 1152
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 1280,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 1408,
+     "length": 36864
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 38272,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 38400,
+     "length": 36864
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 75264,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 75392,
+     "length": 36864
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 112256,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 112384,
+     "length": 36864
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 149248,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      64,
+      32,
+      3,
+      3
+     ],
+     "offset": 149504,
+     "length": 73728
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 223232,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 223488,
+     "length": 147456
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.bias": {
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 370944,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.weight": {
+     "dtype": "float32",
+     "shape": [
+      64,
+      32,
+      1,
+      1
+     ],
+     "offset": 371200,
+     "length": 8192
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 379392,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 379648,
+     "length": 147456
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 527104,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 527360,
+     "length": 147456
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 674816,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 675072,
+     "length": 147456
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 822528,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 822784,
+     "length": 147456
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 970240,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      64,
+      3,
+      3
+     ],
+     "offset": 970752,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 1265664,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1266176,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 1856000,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      64,
+      1,
+      1
+     ],
+     "offset": 1856512,
+     "length": 32768
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 1889280,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1889792,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 2479616,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2480128,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 3069952,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 3070464,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 3660288,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 3660800,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 4250624,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 4251136,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 4840960,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 4841472,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 5431296,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 5431808,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 6021632,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 6022144,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 6611968,
+     "length": 1024
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      256,
+      128,
+      3,
+      3
+     ],
+     "offset": 6612992,
+     "length": 1179648
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 7792640,
+     "length": 1024
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 7793664,
+     "length": 2359296
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.bias": {
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 10152960,
+     "length": 1024
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.weight": {
+     "dtype": "float32",
+     "shape": [
+      256,
+      128,
+      1,
+      1
+     ],
+     "offset": 10153984,
+     "length": 131072
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv1.bias": {
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 10285056,
+     "length": 1024
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv1.weight": {
+     "dtype": "float32",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 10286080,
+     "length": 2359296
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv2.bias": {
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 12645376,
+     "length": 1024
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv2.weight": {
+     "dtype": "float32",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 12646400,
+     "length": 2359296
+    },
+    "_feature_extractor._image_backbone.1.bias": {
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 15005696,
+     "length": 288
+    },
+    "_feature_extractor._image_backbone.1.weight": {
+     "dtype": "float32",
+     "shape": [
+      72,
+      256,
+      1,
+      1
+     ],
+     "offset": 15006016,
+     "length": 73728
+    }
+   }
+  },
+  "umetrack_weights_fp16.bin": {
+   "role": "weights_fp16",
+   "tensors": {
+    "_feature_extractor._image_backbone.0._layers.0.0.bias": {
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 0,
+     "length": 64
+    },
+    "_feature_extractor._image_backbone.0._layers.0.0.weight": {
+     "dtype": "float16",
+     "shape": [
+      32,
+      1,
+      3,
+      3
+     ],
+     "offset": 64,
+     "length": 576
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 640,
+     "length": 64
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 704,
+     "length": 18432
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 19136,
+     "length": 64
+    },
+    "_feature_extractor._image_backbone.0._layers.1.0.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 19200,
+     "length": 18432
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 37632,
+     "length": 64
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 37696,
+     "length": 18432
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 56128,
+     "length": 64
+    },
+    "_feature_extractor._image_backbone.0._layers.1.1.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 56192,
+     "length": 18432
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 74624,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      64,
+      32,
+      3,
+      3
+     ],
+     "offset": 74752,
+     "length": 36864
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 111616,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 111744,
+     "length": 73728
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.bias": {
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 185472,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.weight": {
+     "dtype": "float16",
+     "shape": [
+      64,
+      32,
+      1,
+      1
+     ],
+     "offset": 185600,
+     "length": 4096
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 189696,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 189824,
+     "length": 73728
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 263552,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.2.1.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 263680,
+     "length": 73728
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 337408,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 337536,
+     "length": 73728
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 411264,
+     "length": 128
+    },
+    "_feature_extractor._image_backbone.0._layers.2.2.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 411392,
+     "length": 73728
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 485120,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      64,
+      3,
+      3
+     ],
+     "offset": 485376,
+     "length": 147456
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 632832,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 633088,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 928000,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      64,
+      1,
+      1
+     ],
+     "offset": 928256,
+     "length": 16384
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 944640,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 944896,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 1239808,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.1.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1240064,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 1534976,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1535232,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 1830144,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.2.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1830400,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 2125312,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2125568,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 2420480,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.3.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2420736,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 2715648,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2715904,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 3010816,
+     "length": 256
+    },
+    "_feature_extractor._image_backbone.0._layers.3.4.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 3011072,
+     "length": 294912
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 3305984,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      256,
+      128,
+      3,
+      3
+     ],
+     "offset": 3306496,
+     "length": 589824
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 3896320,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 3896832,
+     "length": 1179648
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.bias": {
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 5076480,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.weight": {
+     "dtype": "float16",
+     "shape": [
+      256,
+      128,
+      1,
+      1
+     ],
+     "offset": 5076992,
+     "length": 65536
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv1.bias": {
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 5142528,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv1.weight": {
+     "dtype": "float16",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 5143040,
+     "length": 1179648
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv2.bias": {
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 6322688,
+     "length": 512
+    },
+    "_feature_extractor._image_backbone.0._layers.4.1.conv2.weight": {
+     "dtype": "float16",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 6323200,
+     "length": 1179648
+    },
+    "_feature_extractor._image_backbone.1.bias": {
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 7502848,
+     "length": 144
+    },
+    "_feature_extractor._image_backbone.1.weight": {
+     "dtype": "float16",
+     "shape": [
+      72,
+      256,
+      1,
+      1
+     ],
+     "offset": 7503040,
+     "length": 36864
+    }
+   }
+  }
+ }
+}

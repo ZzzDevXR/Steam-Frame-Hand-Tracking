@@ -20,6 +20,8 @@ layout(std140, set = 0, binding = 0) uniform EyeUniforms {
   vec4 ink;
   vec4 params;
   vec4 time_misc;
+  vec4 button;
+  vec4 button_normal;
   mat4 resize[17];
   vec4 dq_real[17];
   vec4 dq_dual[17];

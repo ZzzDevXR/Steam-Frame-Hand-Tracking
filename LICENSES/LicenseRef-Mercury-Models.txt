@@ -1,0 +1,30 @@
+Mercury hand tracking models: used with their creators' permission
+
+This notice covers the Mercury model files in this repository and in its releases:
+
+  models/fp32/grayscale_detection_160x160.onnx
+  models/fp32/grayscale_keypoint_jan18.onnx
+  models/fp16/*.onnx         (generated from models/fp32)
+  models/e42b-fp16/*.onnx    ("E42b", generated; see below)
+
+The two models were trained and published by Moshi Turner at Collabora, Ltd. for the
+Monado OpenXR runtime:
+
+  https://gitlab.freedesktop.org/monado/utilities/hand-tracking-models
+  commit 37a8a81bc8f433ac6cbdf2471909d2bac74beca1
+
+The upstream repository states no license for these files. The models' creators have
+given this project permission to use them. They are included in models/fp32/
+unmodified, with credit, so the tracker can be installed without a separate download. We claim no rights in them, and
+they are NOT covered by this repository's MIT License.
+
+Derived files:
+
+- models/fp16/: the same weights converted to half precision by models/convert_fp16.py.
+- models/e42b-fp16/ ("E42b"): the keypoint model fine-tuned by ZzzDevXR on ZzzDevXR's own
+  synthetic training data, then converted to half precision; the detection model is the
+  unmodified fp16 conversion. Fine-tuning does not change the status of the original
+  weights, so E42b is not covered by this repository's MIT License either.
+
+If you hold rights in these models and want them labelled differently or removed, open an
+issue at https://github.com/ZzzDevXR/Steam-Frame-Hand-Tracking and we will do it.

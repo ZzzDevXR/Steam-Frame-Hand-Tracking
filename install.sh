@@ -8,9 +8,12 @@
 # driver and the dashboard panel for your user. Run it again to update.
 #   --tracker nview|two   all four cameras (default), or only the two SLAM cameras
 #   --build               clone the source with git and compile everything on the headset instead
-# Piped, with options: curl ... | sudo bash -s -- --tracker two
+#   --without-umetrack    without the UmeTrack add-on, which comes by default: Meta's more accurate hand tracking
+#                         model, for non-commercial use only (CC BY-NC 4.0), downloaded as its own release asset.
+#                         Removes it if it is there; later runs remember this. --with-umetrack brings it back.
+# Piped, with options: curl ... | sudo bash -s -- --without-umetrack
 # From a folder you already have: sudo bash install.sh (compiles first if the folder has no binaries).
-# FHT_BUNDLE / FCA_BUNDLE=<file or URL> use those release bundles instead of the latest ones
+# FHT_BUNDLE / FCA_BUNDLE / FHT_UMETRACK_BUNDLE=<file or URL> use those release bundles instead of the latest ones
 # (sudo env FHT_BUNDLE=... FCA_BUNDLE=... bash install.sh).
 set -euo pipefail
 
@@ -27,12 +30,14 @@ cleanup() { if [[ -n $scratch && -d $scratch ]]; then rm -rf -- "$scratch"; fi; 
 trap cleanup EXIT
 
 main() {
-  local tracker=nview build=0
+  local tracker=nview build=0 umetrack=default
   while (($#)); do
     case $1 in
       --tracker) [[ $# -ge 2 ]] || die "--tracker needs nview or two"; tracker=$2; shift 2 ;;
       --build) build=1; shift ;;
-      -h | --help) sed -n '2,15s/^# \{0,1\}//p' "$self" 2> /dev/null || echo "see $repository"; return 0 ;;
+      --with-umetrack) umetrack=yes; shift ;;
+      --without-umetrack) umetrack=no; shift ;;
+      -h | --help) sed -n '2,18s/^# \{0,1\}//p' "$self" 2> /dev/null || echo "see $repository"; return 0 ;;
       *) die "Unknown argument: $1" ;;
     esac
   done
@@ -134,10 +139,13 @@ main() {
     command -v ldd > /dev/null || return 0
     for file in "$@"; do
       [[ -f $file ]] || die "$file is missing from the release"
-      missing=$(as_user env LD_LIBRARY_PATH="$(dirname -- "$file")" ldd "$file" 2> /dev/null |
-        awk '/not found/ { print $1 }' | sort -u | tr '\n' ' ')
+      missing=$(as_user env LD_LIBRARY_PATH="$(dirname -- "$file")" ldd "$file" 2> /dev/null | awk '
+        /=> not found/ { print $1; next }
+        /not found/ { lib = $2; sub(/:$/, "", lib); sub(/.*\//, "", lib); version = "newer version"
+                      if (match($0, /[A-Z]+_[0-9][0-9.]*/)) version = substr($0, RSTART, RLENGTH)
+                      print lib "(" version ")" }' | sort -u | tr '\n' ' ')
       [[ -z $missing ]] ||
-        die "$(basename -- "$file") needs system libraries this headset does not have: $missing(please report it: $repository/issues)"
+        die "$(basename -- "$file") needs system libraries, or newer versions of them, that this headset does not have: $missing(update SteamOS and try again; if that does not help, please report it: $repository/issues)"
     done
   }
   if ((!build)); then
@@ -145,6 +153,29 @@ main() {
       "$camera/build/libframe_camera_access.so" "$root/build/lib/libframehand_mercury_v10.so" \
       "$root/hand-ray/driver/frame_hand_ray/bin/linuxarm64/driver_frame_hand_ray.so" \
       "$root/panel/build/frame-hand-tracking-panel" "$root/runtime/bin/python3"
+    for file in libfht_core.so libfht_backend_mercury.so; do
+      if [[ -f $root/build/lib/$file ]]; then check_libraries "$root/build/lib/$file"; fi
+    done
+  fi
+
+  local without=$home/.config/frame-hand-tracking/without-umetrack
+  if [[ $umetrack == no ]]; then
+    step "UmeTrack add-on: left out (--with-umetrack brings it back)"
+    as_user mkdir -p "$(dirname -- "$without")"
+    as_user touch "$without"
+    as_user bash "$root/scripts/install-umetrack.sh" --remove
+  elif [[ $umetrack == yes || ! -f $without ]]; then
+    as_user rm -f "$without"
+    step "UmeTrack add-on: Meta's hand tracking model, for non-commercial use only" \
+      "(CC BY-NC 4.0; --without-umetrack leaves it out)"
+    if as_user env FHT_UMETRACK_BUNDLE="${FHT_UMETRACK_BUNDLE:-}" bash "$root/scripts/install-umetrack.sh"; then
+      check_libraries "$root/build/lib/libfht_backend_umetrack.so"
+    elif [[ $umetrack == yes ]]; then
+      die "the UmeTrack add-on could not be installed"
+    else
+      echo "warning: the UmeTrack add-on could not be installed; hand tracking uses Mercury." \
+        "Run this again to retry." >&2
+    fi
   fi
 
   step "Camera access service"
@@ -164,7 +195,9 @@ main() {
 
   if ((build)); then
     step "Mercury hand tracker (the long step: it builds OpenCV the first time)"
-    as_user bash "$root/mercury/build.sh"
+    as_user bash "$root/backends/mercury/build.sh"
+    step "Hand tracking core"
+    as_user bash "$root/scripts/build-core.sh"
     step "SteamVR driver"
     as_user sh "$root/hand-ray/build.sh"
   else
@@ -188,6 +221,13 @@ Frame Hand Tracking is installed in $root.
      prompt asks.
 Remove it: bash $root/uninstall.sh
 EOF
+  if [[ -d $root/addons/umetrack ]]; then
+    echo "With the UmeTrack add-on, the default model: for non-commercial use only ($root/addons/umetrack/NOTICE.md)."
+    echo "Without it: run this again with --without-umetrack."
+  else
+    echo "Without the UmeTrack add-on (Meta's more accurate model, non-commercial use only):" \
+      "add it with --with-umetrack."
+  fi
 }
 
 main "$@"

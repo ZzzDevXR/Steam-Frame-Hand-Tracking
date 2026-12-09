@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 ZzzDevXR
+# SPDX-License-Identifier: MIT
+#
+# Settings for the Python linters only (the Python code isn't an installable package): ruff and codespell, which
+# scripts/lint.sh runs. Python 3.12 is what the worker runs on (runtime/).
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["backends/mercury/third_party", "hand-ray/third_party", "runtime", "build", "dist"]
+
+[tool.ruff.lint]
+# Errors, likely bugs, security, simplifications; the pylint and pathlib sets are left out.
+select = ["E", "W", "F", "I", "N", "B", "BLE", "S", "UP", "SIM", "RET", "PIE", "RUF", "PLE", "PLW"]
+ignore = [
+    "S603", "S607",  # subprocess with a fixed argv: how the scripts call git, systemctl and the tools
+    "RUF001", "RUF002", "RUF003",  # typographic characters in strings and comments (dashes, arrows, ×) are wanted
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backends/umetrack/export/*.py" = ["N802", "N803", "N806", "E741"]  # the maths keeps the papers' names
+"tests/**" = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["frame_hand_tracking"]
+
+[tool.codespell]
+skip = "*.onnx,*.bin,*.spv,*.png,*.ttf,*.lock,*.patch,*.zst,./build,./runtime,./dist,./models,./backends/mercury/third_party,./hand-ray/third_party,./.git"
+# dentifier: make-release.sh writes SPDX-License-[I]dentifier so its grep doesn't match itself.
+# sme (Arm's Scalable Matrix Extension), vor (the vestibulo-ocular reflex), zink (Mesa's OpenGL-on-Vulkan driver),
+# thirdparty (a folder name in other projects' paths).
+ignore-words-list = "nd,ser,ans,fo,te,ot,ue,inout,parm,thre,dentifier,sme,vor,zink,thirdparty"

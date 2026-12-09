@@ -32,6 +32,7 @@ constexpr uint32_t kFrameSyncTimeoutMs = 25;
 constexpr int kThumbnailSize = 256;
 
 using Clock = std::chrono::steady_clock;
+constexpr auto kModelSwitchWait = std::chrono::seconds(30);
 
 struct Pointer {
   int hover = -1, pressed = -1;
@@ -106,8 +107,10 @@ HandStyle parse_hand_style(const std::string& s) {
 
 bool same(const HandState& a, const HandState& b) {
   return a.outline == b.outline && a.mask == b.mask && a.style == b.style && a.cutout_note == b.cutout_note &&
-         a.cutout_error == b.cutout_error && a.model == b.model && a.e42b_available == b.e42b_available &&
-         a.system_hold_s == b.system_hold_s && a.installed == b.installed && a.active == b.active &&
+         a.cutout_error == b.cutout_error && a.model == b.model && a.models == b.models &&
+         a.model_switching == b.model_switching &&
+         a.system_hold_s == b.system_hold_s && a.wrist_button == b.wrist_button && a.wrist_hand == b.wrist_hand &&
+         a.wrist_hold_s == b.wrist_hold_s && a.installed == b.installed && a.active == b.active &&
          a.enabled == b.enabled && a.switching == b.switching && a.problem == b.problem &&
          a.worker.fresh == b.worker.fresh && a.worker.state == b.worker.state && a.worker.message == b.worker.message &&
          a.worker.hands == b.worker.hands && int(a.worker.rate_hz) == int(b.worker.rate_hz) &&
@@ -119,7 +122,7 @@ int preview(const std::string& dir) {
   std::vector<Button> buttons;
   HandState s;
   s.installed = true;
-  s.e42b_available = true;
+  s.models = {{"stock", "Stock", "Monado stock", true, ""}, {"e42b", "E42b", "Fine-tuned (E42b)", true, ""}};
   s.model = "stock";
   const auto write = [&](const char* name, int hover) {
     draw_panel(panel, s, buttons, hover);
@@ -146,6 +149,13 @@ int preview(const std::string& dir) {
   s.worker = {true, "waiting", "waiting for camera permission: allow this app in the prompt in the headset", 0, 0,
               "",   "",        "stock"};
   write("panel-waiting", 0);
+  s.models.push_back({"umetrack", "UmeTrack", "Meta, non-commercial", true, ""});
+  s.model = "umetrack";
+  s.worker = {true, "streaming", "streaming", 2, 33.3, "tracked", "tracked", "umetrack"};
+  write("panel-umetrack", -1);
+  s.worker.model = "stock";
+  s.model_switching = true;
+  write("panel-umetrack-switching", -1);
   draw_thumbnail(icon);
   icon.write_png(dir + "/icon.png");
   std::printf("wrote %s/icon.png\n", dir.c_str());
@@ -210,7 +220,7 @@ int main(int argc, char** argv) {
   VrPanel vr;
   std::string last_logged;
   bool dirty = true, was_visible = false;
-  Clock::time_point next_vr_try{}, next_refresh{};
+  Clock::time_point next_vr_try{}, next_refresh{}, model_chosen_at{};
 
   const auto log_once = [&](const std::string& message) {
     if (message != last_logged) std::fprintf(stderr, "%s\n", message.c_str());
@@ -230,11 +240,11 @@ int main(int argc, char** argv) {
           state.mask = kEnableCutoutOption ? vr.mask() : false;
           if (!kEnableCutoutOption && vr.mask()) vr.save_mask(false);
           state.style = vr.style();
-          state.e42b_available = e42b_model_available();
+          state.models = model_choices();
           const std::string saved_model = read_model_choice();
-          state.model = !saved_model.empty() ? saved_model : vr.model();
-          if (state.model == "e42b" && !state.e42b_available) state.model = "stock";
+          state.model = usable_model(state.models, !saved_model.empty() ? saved_model : vr.model());
           state.system_hold_s = vr.system_hold_s();
+          vr.wrist_button(state.wrist_button, state.wrist_hand, state.wrist_hold_s);
           set_driver_tune("handOutline", state.outline ? "1" : "0");
           dirty = true;
           break;
@@ -299,14 +309,16 @@ int main(int argc, char** argv) {
             dirty = true;
           }
         }
-      } else if (decision == "model:stock" || decision == "model:e42b") {
+      } else if (decision.rfind("model:", 0) == 0) {
         const std::string chosen = decision.substr(6);
-        if (chosen != state.model && (chosen == "stock" || state.e42b_available)) {
+        const ModelChoice* choice = find_choice(state.models, chosen);
+        if (chosen != state.model && choice && choice->available) {
           if (!save_model_choice(chosen))
             std::fprintf(stderr, "cannot write the model choice file\n");
           state.model = chosen;
           vr.save_model(chosen);
           std::fprintf(stderr, "hand tracking model: %s\n", chosen.c_str());
+          model_chosen_at = now;
           next_refresh = now;
           dirty = true;
         }
@@ -319,12 +331,18 @@ int main(int argc, char** argv) {
 
     const bool visible = vr.visible();
     if (visible && !was_visible) {
+      state.models = model_choices();
+      const std::string saved_model = read_model_choice();
+      state.model = usable_model(state.models, !saved_model.empty() ? saved_model : state.model);
       next_refresh = now;
       dirty = true;
     }
     was_visible = visible;
     if (now >= next_refresh) {
       service.refresh(state);
+      const bool worker_reports = state.active == "active" && state.worker.fresh && !state.worker.model.empty();
+      state.model_switching = worker_reports && state.worker.model != state.model &&
+                              model_chosen_at != Clock::time_point{} && now - model_chosen_at < kModelSwitchWait;
       next_refresh = now + std::chrono::milliseconds(visible || service.switching() ? 500 : 5000);
       if (!same(state, shown)) dirty = true;
     }

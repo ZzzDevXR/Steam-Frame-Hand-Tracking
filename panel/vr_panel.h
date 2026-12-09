@@ -39,6 +39,7 @@ class VrPanel {
   void save_outline(bool on);
   bool mask() const;
   double system_hold_s() const;
+  void wrist_button(int& mode, int& hand, double& hold_s) const;
   void save_mask(bool on);
   std::string style() const;
   void save_style(const std::string& style);

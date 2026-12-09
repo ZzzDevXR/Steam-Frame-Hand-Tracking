@@ -14,6 +14,7 @@ constexpr const char kSocketName[] = "frame_hand_outline";
 constexpr uint8_t kLaser = 1;
 constexpr uint8_t kSystemArmed = 2;
 constexpr uint8_t kSystemDown = 4;
+constexpr uint8_t kWristButton = 8;
 
 struct Hand {
   bool valid = false;

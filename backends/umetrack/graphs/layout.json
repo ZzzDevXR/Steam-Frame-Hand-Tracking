@@ -1,0 +1,2572 @@
+{
+ "format": 1,
+ "checkpoint": {
+  "url": "https://raw.githubusercontent.com/facebookresearch/UmeTrack/e263ec0844abf73457468a050a75853444d33d69/pretrained_models/pretrained_weights.torch",
+  "sha256": "72eab0ea2c5c4518188ede4cf62e98f62eb1e4ef13628c0f20ad3fc56d1bf18d",
+  "size": 17128329
+ },
+ "umetrack": {
+  "repository": "https://github.com/facebookresearch/UmeTrack",
+  "commit": "e263ec0844abf73457468a050a75853444d33d69"
+ },
+ "folds": [
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.0.0",
+   "bn": "_feature_extractor._image_backbone.0._layers.0.1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.1.0.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.1.0.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.1.0.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.1.0.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.1.1.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.1.1.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.1.1.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.1.1.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.2.0.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.2.0.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.2.0.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.2.0.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.2.0.downsample.0",
+   "bn": "_feature_extractor._image_backbone.0._layers.2.0.downsample.1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.2.1.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.2.1.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.2.1.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.2.1.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.2.2.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.2.2.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.2.2.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.2.2.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.0.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.0.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.0.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.0.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.0.downsample.0",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.0.downsample.1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.1.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.1.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.1.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.1.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.2.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.2.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.2.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.2.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.3.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.3.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.3.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.3.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.4.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.4.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.3.4.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.3.4.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.4.0.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.4.0.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.4.0.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.4.0.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.4.0.downsample.0",
+   "bn": "_feature_extractor._image_backbone.0._layers.4.0.downsample.1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.4.1.conv1",
+   "bn": "_feature_extractor._image_backbone.0._layers.4.1.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._image_backbone.0._layers.4.1.conv2",
+   "bn": "_feature_extractor._image_backbone.0._layers.4.1.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._multi_view_fusion.0",
+   "bn": "_feature_extractor._multi_view_fusion.1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_feature_extractor._multi_view_fusion.3",
+   "bn": "_feature_extractor._multi_view_fusion.4",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_k._pose_regression_layers.0.conv1",
+   "bn": "_regressor_k._pose_regression_layers.0.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_k._pose_regression_layers.0.conv2",
+   "bn": "_regressor_k._pose_regression_layers.0.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_k._pose_regression_layers.1.conv1",
+   "bn": "_regressor_k._pose_regression_layers.1.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_k._pose_regression_layers.1.conv2",
+   "bn": "_regressor_k._pose_regression_layers.1.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_u._pose_regression_layers.0.conv1",
+   "bn": "_regressor_u._pose_regression_layers.0.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_u._pose_regression_layers.0.conv2",
+   "bn": "_regressor_u._pose_regression_layers.0.bn2",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_u._pose_regression_layers.1.conv1",
+   "bn": "_regressor_u._pose_regression_layers.1.bn1",
+   "eps": 1e-05
+  },
+  {
+   "conv": "_regressor_u._pose_regression_layers.1.conv2",
+   "bn": "_regressor_u._pose_regression_layers.1.bn2",
+   "eps": 1e-05
+  }
+ ],
+ "weights": {
+  "umetrack_weights_fp32.bin": {
+   "role": "weights_fp32",
+   "size": 16988560,
+   "sha256": "4eb3564e310b131f40cfe8737a326643459e4ad021ea948ec2f1dd438c88e2fa",
+   "tensors": [
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.0.0.bias",
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 0,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.0.0.weight",
+     "dtype": "float32",
+     "shape": [
+      32,
+      1,
+      3,
+      3
+     ],
+     "offset": 128,
+     "length": 1152
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 1280,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 1408,
+     "length": 36864
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 38272,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 38400,
+     "length": 36864
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 75264,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 75392,
+     "length": 36864
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      32
+     ],
+     "offset": 112256,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 112384,
+     "length": 36864
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 149248,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      64,
+      32,
+      3,
+      3
+     ],
+     "offset": 149504,
+     "length": 73728
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 223232,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 223488,
+     "length": 147456
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.bias",
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 370944,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.weight",
+     "dtype": "float32",
+     "shape": [
+      64,
+      32,
+      1,
+      1
+     ],
+     "offset": 371200,
+     "length": 8192
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 379392,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 379648,
+     "length": 147456
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 527104,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 527360,
+     "length": 147456
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 674816,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 675072,
+     "length": 147456
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      64
+     ],
+     "offset": 822528,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 822784,
+     "length": 147456
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 970240,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      64,
+      3,
+      3
+     ],
+     "offset": 970752,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 1265664,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1266176,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 1856000,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      64,
+      1,
+      1
+     ],
+     "offset": 1856512,
+     "length": 32768
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 1889280,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1889792,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 2479616,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2480128,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 3069952,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 3070464,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 3660288,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 3660800,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 4250624,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 4251136,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 4840960,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 4841472,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 5431296,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 5431808,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      128
+     ],
+     "offset": 6021632,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 6022144,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 6611968,
+     "length": 1024
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      256,
+      128,
+      3,
+      3
+     ],
+     "offset": 6612992,
+     "length": 1179648
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 7792640,
+     "length": 1024
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 7793664,
+     "length": 2359296
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.bias",
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 10152960,
+     "length": 1024
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.weight",
+     "dtype": "float32",
+     "shape": [
+      256,
+      128,
+      1,
+      1
+     ],
+     "offset": 10153984,
+     "length": 131072
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 10285056,
+     "length": 1024
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 10286080,
+     "length": 2359296
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      256
+     ],
+     "offset": 12645376,
+     "length": 1024
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 12646400,
+     "length": 2359296
+    },
+    {
+     "key": "_feature_extractor._image_backbone.1.bias",
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 15005696,
+     "length": 288
+    },
+    {
+     "key": "_feature_extractor._image_backbone.1.weight",
+     "dtype": "float32",
+     "shape": [
+      72,
+      256,
+      1,
+      1
+     ],
+     "offset": 15006016,
+     "length": 73728
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.0.bias",
+     "dtype": "float32",
+     "shape": [
+      108
+     ],
+     "offset": 15079744,
+     "length": 432
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.0.weight",
+     "dtype": "float32",
+     "shape": [
+      108,
+      144,
+      1,
+      1
+     ],
+     "offset": 15080192,
+     "length": 62208
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.3.bias",
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 15142400,
+     "length": 288
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.3.weight",
+     "dtype": "float32",
+     "shape": [
+      72,
+      108,
+      1,
+      1
+     ],
+     "offset": 15142720,
+     "length": 31104
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.6.bias",
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 15173824,
+     "length": 288
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.6.weight",
+     "dtype": "float32",
+     "shape": [
+      72,
+      72,
+      1,
+      1
+     ],
+     "offset": 15174144,
+     "length": 20736
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      76
+     ],
+     "offset": 15194880,
+     "length": 304
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 15195200,
+     "length": 207936
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      76
+     ],
+     "offset": 15403136,
+     "length": 304
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 15403456,
+     "length": 207936
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      76
+     ],
+     "offset": 15611392,
+     "length": 304
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 15611712,
+     "length": 207936
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      76
+     ],
+     "offset": 15819648,
+     "length": 304
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 15819968,
+     "length": 207936
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.2.bias",
+     "dtype": "float32",
+     "shape": [
+      62
+     ],
+     "offset": 16027904,
+     "length": 248
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.2.weight",
+     "dtype": "float32",
+     "shape": [
+      62,
+      76,
+      1,
+      1
+     ],
+     "offset": 16028160,
+     "length": 18848
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 16047040,
+     "length": 288
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 16047360,
+     "length": 186624
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 16233984,
+     "length": 288
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 16234304,
+     "length": 186624
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv1.bias",
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 16420928,
+     "length": 288
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv1.weight",
+     "dtype": "float32",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 16421248,
+     "length": 186624
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv2.bias",
+     "dtype": "float32",
+     "shape": [
+      72
+     ],
+     "offset": 16607872,
+     "length": 288
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv2.weight",
+     "dtype": "float32",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 16608192,
+     "length": 186624
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.2.bias",
+     "dtype": "float32",
+     "shape": [
+      63
+     ],
+     "offset": 16794816,
+     "length": 252
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.2.weight",
+     "dtype": "float32",
+     "shape": [
+      63,
+      72,
+      1,
+      1
+     ],
+     "offset": 16795072,
+     "length": 18144
+    },
+    {
+     "key": "_skeleton_enc._layers.0.bias",
+     "dtype": "float32",
+     "shape": [
+      144
+     ],
+     "offset": 16813248,
+     "length": 576
+    },
+    {
+     "key": "_skeleton_enc._layers.0.weight",
+     "dtype": "float32",
+     "shape": [
+      144,
+      132
+     ],
+     "offset": 16813824,
+     "length": 76032
+    },
+    {
+     "key": "_skeleton_enc._layers.2.bias",
+     "dtype": "float32",
+     "shape": [
+      4
+     ],
+     "offset": 16889856,
+     "length": 16
+    },
+    {
+     "key": "_skeleton_enc._layers.2.running_mean",
+     "dtype": "float32",
+     "shape": [
+      4
+     ],
+     "offset": 16889920,
+     "length": 16
+    },
+    {
+     "key": "_skeleton_enc._layers.2.running_var",
+     "dtype": "float32",
+     "shape": [
+      4
+     ],
+     "offset": 16889984,
+     "length": 16
+    },
+    {
+     "key": "_skeleton_enc._layers.2.weight",
+     "dtype": "float32",
+     "shape": [
+      4
+     ],
+     "offset": 16890048,
+     "length": 16
+    },
+    {
+     "key": "_temporal._temporal_module.0.bias",
+     "dtype": "float32",
+     "shape": [
+      90
+     ],
+     "offset": 16890112,
+     "length": 360
+    },
+    {
+     "key": "_temporal._temporal_module.0.weight",
+     "dtype": "float32",
+     "shape": [
+      90,
+      90,
+      1,
+      1
+     ],
+     "offset": 16890496,
+     "length": 32400
+    },
+    {
+     "key": "_temporal._temporal_module.2.bias",
+     "dtype": "float32",
+     "shape": [
+      90
+     ],
+     "offset": 16922944,
+     "length": 360
+    },
+    {
+     "key": "_temporal._temporal_module.2.weight",
+     "dtype": "float32",
+     "shape": [
+      90,
+      90,
+      1,
+      1
+     ],
+     "offset": 16923328,
+     "length": 32400
+    },
+    {
+     "key": "_temporal._temporal_module.4.bias",
+     "dtype": "float32",
+     "shape": [
+      90
+     ],
+     "offset": 16955776,
+     "length": 360
+    },
+    {
+     "key": "_temporal._temporal_module.4.weight",
+     "dtype": "float32",
+     "shape": [
+      90,
+      90,
+      1,
+      1
+     ],
+     "offset": 16956160,
+     "length": 32400
+    }
+   ]
+  },
+  "umetrack_weights_fp16.bin": {
+   "role": "weights_fp16",
+   "size": 8495048,
+   "sha256": "71aa8bbdbcb8698846e83c0b758adb60f8d4e85f980b74fc69287b6553f935e7",
+   "tensors": [
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.0.0.bias",
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 0,
+     "length": 64
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.0.0.weight",
+     "dtype": "float16",
+     "shape": [
+      32,
+      1,
+      3,
+      3
+     ],
+     "offset": 64,
+     "length": 576
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 640,
+     "length": 64
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 704,
+     "length": 18432
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 19136,
+     "length": 64
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.0.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 19200,
+     "length": 18432
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 37632,
+     "length": 64
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 37696,
+     "length": 18432
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      32
+     ],
+     "offset": 56128,
+     "length": 64
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.1.1.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      32,
+      32,
+      3,
+      3
+     ],
+     "offset": 56192,
+     "length": 18432
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 74624,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      64,
+      32,
+      3,
+      3
+     ],
+     "offset": 74752,
+     "length": 36864
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 111616,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 111744,
+     "length": 73728
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.bias",
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 185472,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.0.downsample.0.weight",
+     "dtype": "float16",
+     "shape": [
+      64,
+      32,
+      1,
+      1
+     ],
+     "offset": 185600,
+     "length": 4096
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 189696,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 189824,
+     "length": 73728
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 263552,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.1.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 263680,
+     "length": 73728
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 337408,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 337536,
+     "length": 73728
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      64
+     ],
+     "offset": 411264,
+     "length": 128
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.2.2.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      64,
+      64,
+      3,
+      3
+     ],
+     "offset": 411392,
+     "length": 73728
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 485120,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      64,
+      3,
+      3
+     ],
+     "offset": 485376,
+     "length": 147456
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 632832,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 633088,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 928000,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.0.downsample.0.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      64,
+      1,
+      1
+     ],
+     "offset": 928256,
+     "length": 16384
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 944640,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 944896,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 1239808,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.1.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1240064,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 1534976,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1535232,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 1830144,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.2.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 1830400,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 2125312,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2125568,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 2420480,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.3.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2420736,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 2715648,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 2715904,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      128
+     ],
+     "offset": 3010816,
+     "length": 256
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.3.4.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      128,
+      128,
+      3,
+      3
+     ],
+     "offset": 3011072,
+     "length": 294912
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 3305984,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      256,
+      128,
+      3,
+      3
+     ],
+     "offset": 3306496,
+     "length": 589824
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 3896320,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 3896832,
+     "length": 1179648
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.bias",
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 5076480,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.0.downsample.0.weight",
+     "dtype": "float16",
+     "shape": [
+      256,
+      128,
+      1,
+      1
+     ],
+     "offset": 5076992,
+     "length": 65536
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 5142528,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 5143040,
+     "length": 1179648
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      256
+     ],
+     "offset": 6322688,
+     "length": 512
+    },
+    {
+     "key": "_feature_extractor._image_backbone.0._layers.4.1.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      256,
+      256,
+      3,
+      3
+     ],
+     "offset": 6323200,
+     "length": 1179648
+    },
+    {
+     "key": "_feature_extractor._image_backbone.1.bias",
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 7502848,
+     "length": 144
+    },
+    {
+     "key": "_feature_extractor._image_backbone.1.weight",
+     "dtype": "float16",
+     "shape": [
+      72,
+      256,
+      1,
+      1
+     ],
+     "offset": 7503040,
+     "length": 36864
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.0.bias",
+     "dtype": "float16",
+     "shape": [
+      108
+     ],
+     "offset": 7539904,
+     "length": 216
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.0.weight",
+     "dtype": "float16",
+     "shape": [
+      108,
+      144,
+      1,
+      1
+     ],
+     "offset": 7540160,
+     "length": 31104
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.3.bias",
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 7571264,
+     "length": 144
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.3.weight",
+     "dtype": "float16",
+     "shape": [
+      72,
+      108,
+      1,
+      1
+     ],
+     "offset": 7571456,
+     "length": 15552
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.6.bias",
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 7587008,
+     "length": 144
+    },
+    {
+     "key": "_feature_extractor._multi_view_fusion.6.weight",
+     "dtype": "float16",
+     "shape": [
+      72,
+      72,
+      1,
+      1
+     ],
+     "offset": 7587200,
+     "length": 10368
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      76
+     ],
+     "offset": 7597568,
+     "length": 152
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 7597760,
+     "length": 103968
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      76
+     ],
+     "offset": 7701760,
+     "length": 152
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.0.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 7701952,
+     "length": 103968
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      76
+     ],
+     "offset": 7805952,
+     "length": 152
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 7806144,
+     "length": 103968
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      76
+     ],
+     "offset": 7910144,
+     "length": 152
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.1.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      76,
+      76,
+      3,
+      3
+     ],
+     "offset": 7910336,
+     "length": 103968
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.2.bias",
+     "dtype": "float16",
+     "shape": [
+      62
+     ],
+     "offset": 8014336,
+     "length": 124
+    },
+    {
+     "key": "_regressor_k._pose_regression_layers.2.weight",
+     "dtype": "float16",
+     "shape": [
+      62,
+      76,
+      1,
+      1
+     ],
+     "offset": 8014464,
+     "length": 9424
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 8023936,
+     "length": 144
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 8024128,
+     "length": 93312
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 8117440,
+     "length": 144
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.0.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 8117632,
+     "length": 93312
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv1.bias",
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 8210944,
+     "length": 144
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv1.weight",
+     "dtype": "float16",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 8211136,
+     "length": 93312
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv2.bias",
+     "dtype": "float16",
+     "shape": [
+      72
+     ],
+     "offset": 8304448,
+     "length": 144
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.1.conv2.weight",
+     "dtype": "float16",
+     "shape": [
+      72,
+      72,
+      3,
+      3
+     ],
+     "offset": 8304640,
+     "length": 93312
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.2.bias",
+     "dtype": "float16",
+     "shape": [
+      63
+     ],
+     "offset": 8397952,
+     "length": 126
+    },
+    {
+     "key": "_regressor_u._pose_regression_layers.2.weight",
+     "dtype": "float16",
+     "shape": [
+      63,
+      72,
+      1,
+      1
+     ],
+     "offset": 8398080,
+     "length": 9072
+    },
+    {
+     "key": "_skeleton_enc._layers.0.bias",
+     "dtype": "float16",
+     "shape": [
+      144
+     ],
+     "offset": 8407168,
+     "length": 288
+    },
+    {
+     "key": "_skeleton_enc._layers.0.weight",
+     "dtype": "float16",
+     "shape": [
+      144,
+      132
+     ],
+     "offset": 8407488,
+     "length": 38016
+    },
+    {
+     "key": "_skeleton_enc._layers.2.bias",
+     "dtype": "float16",
+     "shape": [
+      4
+     ],
+     "offset": 8445504,
+     "length": 8
+    },
+    {
+     "key": "_skeleton_enc._layers.2.running_mean",
+     "dtype": "float16",
+     "shape": [
+      4
+     ],
+     "offset": 8445568,
+     "length": 8
+    },
+    {
+     "key": "_skeleton_enc._layers.2.running_var",
+     "dtype": "float16",
+     "shape": [
+      4
+     ],
+     "offset": 8445632,
+     "length": 8
+    },
+    {
+     "key": "_skeleton_enc._layers.2.weight",
+     "dtype": "float16",
+     "shape": [
+      4
+     ],
+     "offset": 8445696,
+     "length": 8
+    },
+    {
+     "key": "_temporal._temporal_module.0.bias",
+     "dtype": "float16",
+     "shape": [
+      90
+     ],
+     "offset": 8445760,
+     "length": 180
+    },
+    {
+     "key": "_temporal._temporal_module.0.weight",
+     "dtype": "float16",
+     "shape": [
+      90,
+      90,
+      1,
+      1
+     ],
+     "offset": 8445952,
+     "length": 16200
+    },
+    {
+     "key": "_temporal._temporal_module.2.bias",
+     "dtype": "float16",
+     "shape": [
+      90
+     ],
+     "offset": 8462208,
+     "length": 180
+    },
+    {
+     "key": "_temporal._temporal_module.2.weight",
+     "dtype": "float16",
+     "shape": [
+      90,
+      90,
+      1,
+      1
+     ],
+     "offset": 8462400,
+     "length": 16200
+    },
+    {
+     "key": "_temporal._temporal_module.4.bias",
+     "dtype": "float16",
+     "shape": [
+      90
+     ],
+     "offset": 8478656,
+     "length": 180
+    },
+    {
+     "key": "_temporal._temporal_module.4.weight",
+     "dtype": "float16",
+     "shape": [
+      90,
+      90,
+      1,
+      1
+     ],
+     "offset": 8478848,
+     "length": 16200
+    }
+   ]
+  }
+ },
+ "graphs": {
+  "umetrack_1view_fp32.onnx": {
+   "role": "1view_fp32",
+   "precision": "fp32",
+   "views": 1,
+   "size": 54910,
+   "sha256": "8c96a58166fee01d4f193f367feafbc38fa0db0ef265090c9b1a660667f4a37e",
+   "inputs": [
+    "images",
+    "xf_view",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_1view_fp16.onnx": {
+   "role": "1view_fp16",
+   "precision": "fp16",
+   "views": 1,
+   "size": 72761,
+   "sha256": "a45849d551d81bdf7feab82fe582ab084804cfb5fee6e7edce6376665aecf101",
+   "inputs": [
+    "images",
+    "xf_view",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_2view_fp32.onnx": {
+   "role": "2view_fp32",
+   "precision": "fp32",
+   "views": 2,
+   "size": 63587,
+   "sha256": "f7006c24c1a3bc50060fd0ab329f0a785fb0e57d18aa064a290ec48c7ad17921",
+   "inputs": [
+    "images",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_2view_fp16.onnx": {
+   "role": "2view_fp16",
+   "precision": "fp16",
+   "views": 2,
+   "size": 84899,
+   "sha256": "8459b779d27be1209b3281fe2582c031dc2ca989cbaa885f716753667ed261f7",
+   "inputs": [
+    "images",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_scale_fp32.onnx": {
+   "role": "scale_fp32",
+   "precision": "fp32",
+   "views": 2,
+   "size": 59104,
+   "sha256": "fd83d18f0043ad6faa4cd296d6712ff9786b41c40422ae8839e246a3554c618c",
+   "inputs": [
+    "images",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem"
+   ],
+   "outputs": [
+    "scale"
+   ]
+  },
+  "umetrack_scale_fp16.onnx": {
+   "role": "scale_fp16",
+   "precision": "fp16",
+   "views": 2,
+   "size": 78606,
+   "sha256": "5e4ae14385bef45db5dfd4ffdd7c286086872cfb04e64fb33f762435448bc55c",
+   "inputs": [
+    "images",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem"
+   ],
+   "outputs": [
+    "scale"
+   ]
+  },
+  "umetrack_1view_head_fp32.onnx": {
+   "role": "1view_head_fp32",
+   "precision": "fp32",
+   "views": 1,
+   "size": 22910,
+   "sha256": "c4af60199939aaf7d0b4cf45b3aff972f579acbe462dbe45e8bb378301d35036",
+   "head_of": "umetrack_1view_fp32.onnx",
+   "inputs": [
+    "features",
+    "xf_view",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_1view_head_fp16.onnx": {
+   "role": "1view_head_fp16",
+   "precision": "fp16",
+   "views": 1,
+   "size": 32256,
+   "sha256": "b97a7812929848a3a93fc443024ff8bb38e5fecf5882923936cbffe479102ffe",
+   "head_of": "umetrack_1view_fp16.onnx",
+   "inputs": [
+    "features",
+    "xf_view",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_2view_head_fp32.onnx": {
+   "role": "2view_head_fp32",
+   "precision": "fp32",
+   "views": 2,
+   "size": 31589,
+   "sha256": "f4186e6c0c5750eceb4b24a15067a8b8f24c96f3bc3f288ded055a68075815b1",
+   "head_of": "umetrack_2view_fp32.onnx",
+   "inputs": [
+    "features",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_2view_head_fp16.onnx": {
+   "role": "2view_head_fp16",
+   "precision": "fp16",
+   "views": 2,
+   "size": 44396,
+   "sha256": "e70c06e9001dd654ea781ecb877baf1dcf40a30ac9fd908ee280d3839b3d3343",
+   "head_of": "umetrack_2view_fp16.onnx",
+   "inputs": [
+    "features",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem",
+    "skel_axes",
+    "skel_rest"
+   ],
+   "outputs": [
+    "joint_angles",
+    "wrist_pts",
+    "sigmas",
+    "mem_out"
+   ]
+  },
+  "umetrack_scale_head_fp32.onnx": {
+   "role": "scale_head_fp32",
+   "precision": "fp32",
+   "views": 2,
+   "size": 27106,
+   "sha256": "d0497287cc707adb4a5b048801ed23ebe8a23a300a9513a49edbb7e5297b03dc",
+   "head_of": "umetrack_scale_fp32.onnx",
+   "inputs": [
+    "features",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem"
+   ],
+   "outputs": [
+    "scale"
+   ]
+  },
+  "umetrack_scale_head_fp16.onnx": {
+   "role": "scale_head_fp16",
+   "precision": "fp16",
+   "views": 2,
+   "size": 38103,
+   "sha256": "7ac5f6343a15d5beb2b15c59b11061fcdc6954600571ca708168d4d62cb9e667",
+   "head_of": "umetrack_scale_fp16.onnx",
+   "inputs": [
+    "features",
+    "xf_view",
+    "xf_canon",
+    "mem_in",
+    "xf_mem"
+   ],
+   "outputs": [
+    "scale"
+   ]
+  }
+ },
+ "data": {
+  "umetrack_hand_model.json": {
+   "role": "hand_model",
+   "size": 7564,
+   "sha256": "f4baebc3205269c31a350830fd1d3a7d3cbbee8bc13d4d0cd9f544420fd85fc0"
+  },
+  "umetrack_backbone.json": {
+   "role": "backbone",
+   "size": 32776,
+   "sha256": "348792d7406204cda88063c5f1e6cb1c1cfea0f21195cee6fd715afb90fd1eb9"
+  }
+ },
+ "manifest": {
+  "schema": 1,
+  "id": "umetrack",
+  "display_name": "UmeTrack",
+  "aliases": [],
+  "backend": "umetrack",
+  "description": "Meta's UmeTrack hand tracking network, converted from Meta's published weights (BatchNorm folded; fp32 and fp16). Non-commercial use only (CC BY-NC 4.0).",
+  "roles": [
+   "tracker"
+  ],
+  "license": {
+   "spdx": "CC-BY-NC-4.0",
+   "asset": "umetrack",
+   "redistributable": "non-commercial",
+   "noncommercial": true
+  },
+  "provenance": {
+   "kind": "derived",
+   "authors": "Meta Platforms, Inc. and affiliates",
+   "from": "https://github.com/facebookresearch/UmeTrack @ e263ec0844abf73457468a050a75853444d33d69",
+   "checkpoint_sha256": "72eab0ea2c5c4518188ede4cf62e98f62eb1e4ef13628c0f20ad3fc56d1bf18d",
+   "recipe": "backends/umetrack/pack/umetrack_pack.py: BatchNorm folded in float64, fp16 by the onnxruntime float16 converter rules"
+  },
+  "runtime": {
+   "precisions": [
+    "fp32",
+    "fp16"
+   ],
+   "default_precision": "fp16",
+   "views": [
+    1,
+    2
+   ],
+   "crop_px": 96
+  }
+ },
+ "exported_with": {
+  "torch": "2.5.1",
+  "onnx": "1.17.0",
+  "onnxruntime": "1.20.1",
+  "numpy": "1.26.4",
+  "split_with_onnx": "1.18.0"
+ },
+ "checks": {
+  "umetrack_1view_fp32": {
+   "joint_angles": 4.76837158203125e-07,
+   "wrist_pts": 1.1920928955078125e-07,
+   "sigmas": 1.30385160446167e-08,
+   "mem_out": 2.980232238769531e-07
+  },
+  "umetrack_1view_fp16": {
+   "joint_angles": 0.0011633634567260742,
+   "wrist_pts": 0.000277101993560791,
+   "sigmas": 2.872943878173828e-05,
+   "mem_out": 0.0002658963203430176
+  },
+  "umetrack_2view_fp32": {
+   "joint_angles": 6.258487701416016e-07,
+   "wrist_pts": 1.7136335372924805e-07,
+   "sigmas": 1.30385160446167e-08,
+   "mem_out": 3.2782554626464844e-07
+  },
+  "umetrack_2view_fp16": {
+   "joint_angles": 0.0011656880378723145,
+   "wrist_pts": 0.0003103911876678467,
+   "sigmas": 3.248639404773712e-05,
+   "mem_out": 0.000449448823928833
+  },
+  "umetrack_scale_fp32": {
+   "scale": 0.0
+  },
+  "umetrack_scale_fp16": {
+   "scale": 0.00015801191329956055
+  },
+  "meta_1view": {
+   "joint_angles_rad": 5.364418029785156e-07,
+   "wrist": 3.5265083733748703e-06
+  },
+  "meta_2view": {
+   "joint_angles_rad": 4.76837158203125e-07,
+   "wrist": 1.435909416536152e-06
+  },
+  "split": {
+   "umetrack_1view_head_fp32.onnx": 0.0,
+   "umetrack_1view_head_fp16.onnx": 0.0,
+   "umetrack_2view_head_fp32.onnx": 0.0,
+   "umetrack_backbone.json": 3.988494126083708e-07,
+   "umetrack_2view_head_fp16.onnx": 0.0,
+   "umetrack_scale_head_fp32.onnx": 0.0,
+   "umetrack_scale_head_fp16.onnx": 0.0
+  }
+ }
+}

@@ -1,0 +1,266 @@
+# SPDX-FileCopyrightText: 2026 ZzzDevXR
+# SPDX-License-Identifier: MIT
+#
+# Every third-party part of Frame Hand Tracking, and the credits for ideas and values we took from others.
+# tools/notices.py turns this file into THIRD_PARTY.md (`python tools/notices.py`; `--check` in CI) and copies the
+# licence texts a release needs (`--licenses DIR`). Edit this file, never THIRD_PARTY.md.
+#
+# Fields:
+#   id             stable name
+#   kind           "dependency" (code, models or data we use) | "credit" (prior art, an idea or a value; nothing copied)
+#   label          the "component" cell in THIRD_PARTY.md (Markdown)
+#   name, url      what and where
+#   version        release, tag or full commit
+#   spdx           SPDX licence expression, or a LicenseRef- defined in LICENSES/
+#   license_note   the "license" cell in THIRD_PARTY.md (Markdown)
+#   usage          the "how it is used" cell in THIRD_PARTY.md (Markdown)
+#   asset          "main" (in the prebuilt release) | "build" (used to build or convert, not shipped)
+#   pins           [{ what, sha256 }]: the hashes our scripts check (the scripts are the source of truth)
+#   license_files  licence texts a release ships, relative to the repository root; "../Steam-Frame-Camera-Access/"
+#                  is the sibling checkout the panel build uses. `generated = true` texts only exist after a build.
+#   text, group    credits: the paragraph in THIRD_PARTY.md; credits in one group share the first one's paragraph
+
+schema = 1
+
+[[component]]
+id = "monado"
+kind = "dependency"
+name = "Monado"
+url = "https://gitlab.freedesktop.org/monado/monado"
+version = "ec188bb137b6af93120e015a8df100046a34d8f0"
+spdx = "BSL-1.0"
+asset = "main"
+label = "[Monado](https://gitlab.freedesktop.org/monado/monado) @ `ec188bb137b6af93120e015a8df100046a34d8f0`"
+usage = "cloned by `backends/mercury/build.sh` and patched with `backends/mercury/monado-ec188bb.patch` and the N-view fork `backends/mercury/monado-nview.patch` (Mercury hand tracking, ONNX wrapper, CMake)"
+license_note = "BSL-1.0 (the patches keep Monado's file headers)"
+license_files = ["LICENSES/BSL-1.0.txt"]
+
+[[component]]
+id = "mercury-models"
+kind = "dependency"
+name = "Mercury hand tracking models"
+url = "https://gitlab.freedesktop.org/monado/utilities/hand-tracking-models"
+version = "37a8a81bc8f433ac6cbdf2471909d2bac74beca1"
+spdx = "LicenseRef-Mercury-Models"
+asset = "main"
+label = "Mercury models ([hand-tracking-models](https://gitlab.freedesktop.org/monado/utilities/hand-tracking-models) @ `37a8a81b`)"
+usage = "the two models the tracker uses are stored unmodified in `models/fp32/` (credit and source in `models/README.md`); fp16 variants are derived by `models/fetch_models.py`, and `models/e42b-fp16/` (E42b) is our fine-tune of the keypoint model on our own synthetic data; both are included in the prebuilt release"
+license_note = "not stated by the upstream repository; used with their creators' permission; **not covered by this repository's MIT License** (`LICENSES/LicenseRef-Mercury-Models.txt`)"
+license_files = ["LICENSES/LicenseRef-Mercury-Models.txt"]
+pins = [
+    { what = "models/fp32/grayscale_detection_160x160.onnx", sha256 = "1f1a039a266e13dc186bb884430ebd9c8216bdda680ab08a533d4c671f27ed36" },
+    { what = "models/fp32/grayscale_keypoint_jan18.onnx", sha256 = "40c0daa598cedb993b54fff17685231b7465d6db342656c401b01c2029efd1d5" },
+    { what = "models/fp16/grayscale_detection_160x160.onnx", sha256 = "bfa452bf3a4210ebde26615a5708301b562e6a7fe01fa849edb4ac1b1a977237" },
+    { what = "models/fp16/grayscale_keypoint_jan18.onnx", sha256 = "0ce8a78f96a111375c2b3c4d51def920c9081b51d103b16299312662d4f519fa" },
+    { what = "models/e42b-fp16/grayscale_detection_160x160.onnx", sha256 = "bfa452bf3a4210ebde26615a5708301b562e6a7fe01fa849edb4ac1b1a977237" },
+    { what = "models/e42b-fp16/grayscale_keypoint_jan18.onnx", sha256 = "9903ed2f6408fa9cea07c9991ce3ff636223315abe3f8ffe10ecb263ce8ab516" },
+]
+
+[[component]]
+id = "openvr-headers"
+kind = "dependency"
+name = "OpenVR SDK headers"
+url = "https://github.com/ValveSoftware/openvr"
+version = "2.15.6"
+spdx = "BSD-3-Clause"
+asset = "main"
+label = "OpenVR headers (`hand-ray/third_party/openvr/`)"
+usage = "driver build when SteamVR's own headers are absent"
+license_note = "BSD-3-Clause (`LICENSE-openvr`)"
+license_files = ["hand-ray/third_party/openvr/LICENSE-openvr"]
+pins = [
+    { what = "hand-ray/third_party/openvr/openvr.h", sha256 = "1e6ed57199896cc1f7c5484e50fa18955e97be15be690beb28d998c877ead7fd" },
+    { what = "hand-ray/third_party/openvr/openvr_driver.h", sha256 = "1036efe998d63e82d1d3db2b32a2f58df4a8eeaf5280f50aaf28220ff60a40ab" },
+]
+
+[[component]]
+id = "camera-access-panel-code"
+kind = "dependency"
+name = "frameeyeosc vk_texture and the OpenVR header, from Steam-Frame-Camera-Access"
+url = "https://github.com/ZzzDevXR/Steam-Frame-Camera-Access"
+spdx = "MIT AND BSD-3-Clause"
+asset = "main"
+label = "frameeyeosc `vk_texture` and the OpenVR header, from [Steam-Frame-Camera-Access](https://github.com/ZzzDevXR/Steam-Frame-Camera-Access) (`native/prompt/third_party/`)"
+usage = "compiled into the dashboard panel (`panel/`), not copied here"
+license_note = "MIT / BSD-3-Clause"
+license_files = [
+    "../Steam-Frame-Camera-Access/native/prompt/third_party/frameeyeosc/LICENSE",
+    "../Steam-Frame-Camera-Access/native/prompt/third_party/openvr/LICENSE",
+]
+
+[[component]]
+id = "fonts"
+kind = "dependency"
+name = "Caveat Brush and Nunito fonts, from Steam-Frame-Camera-Access"
+url = "https://github.com/ZzzDevXR/Steam-Frame-Camera-Access"
+spdx = "OFL-1.1"
+asset = "main"
+label = "Caveat Brush and Nunito fonts, from [Steam-Frame-Camera-Access](https://github.com/ZzzDevXR/Steam-Frame-Camera-Access) (`native/prompt/assets/`)"
+usage = "built into the dashboard panel (`panel/`) and the camera permission prompt"
+license_note = "SIL OFL 1.1 (`OFL-CaveatBrush.txt`, `OFL-Nunito.txt`)"
+license_files = [
+    "../Steam-Frame-Camera-Access/native/prompt/assets/OFL-CaveatBrush.txt",
+    "../Steam-Frame-Camera-Access/native/prompt/assets/OFL-Nunito.txt",
+]
+
+[[component]]
+id = "onnxruntime"
+kind = "dependency"
+name = "ONNX Runtime"
+url = "https://github.com/microsoft/onnxruntime"
+version = "1.22.1"
+spdx = "MIT"
+asset = "main"
+label = "ONNX Runtime 1.22.1"
+usage = "the six C/C++ API headers are stored unmodified in `backends/mercury/third_party/onnxruntime/include/`; the library comes from the `onnxruntime` wheel"
+license_note = "MIT (`backends/mercury/third_party/onnxruntime/LICENSE`)"
+license_files = ["backends/mercury/third_party/onnxruntime/LICENSE"]
+pins = [
+    { what = "include/onnxruntime/core/session/onnxruntime_c_api.h", sha256 = "d683537d0fdc29e977b5520f7f15d87a0ac212ae6d94fa9be8893a52655621ae" },
+    { what = "include/onnxruntime/core/session/onnxruntime_cxx_api.h", sha256 = "28b21dfc371fb53d1ba67356adeb124f36643ee5ab6f1ad2e9afbf09eb4bf305" },
+    { what = "include/onnxruntime/core/session/onnxruntime_cxx_inline.h", sha256 = "c41b9a11aac46851f68f4bd888bb2444a0e1eb6b37eadb41bf15f5154b48ea31" },
+    { what = "include/onnxruntime/core/session/onnxruntime_float16.h", sha256 = "6c4db3d1954b266c4febe413351af86cac922e3448538e7e452e51d646e56a4a" },
+    { what = "include/onnxruntime/core/session/onnxruntime_session_options_config_keys.h", sha256 = "301c304aa5082549148b59d64e70df951821eb111aea0690e3edeef6994ef182" },
+    { what = "include/onnxruntime/core/session/onnxruntime_run_options_config_keys.h", sha256 = "973037c14b0f1af0854ae25cd676776f79dbcfd2a6791f6ee17a5374c2a62550" },
+]
+
+[[component]]
+id = "opencv"
+kind = "dependency"
+name = "OpenCV"
+url = "https://github.com/opencv/opencv"
+version = "4.6.0"
+spdx = "Apache-2.0"
+asset = "main"
+label = "OpenCV 4.6.0"
+usage = "core + imgproc built from source by `backends/mercury/build.sh`; the prebuilt release ships them unmodified in `build/lib/`"
+license_note = "Apache-2.0 (`build/lib/LICENSE-opencv.txt` in the release)"
+license_files = [{ path = "build/lib/LICENSE-opencv.txt", generated = true }]
+pins = [{ what = "https://github.com/opencv/opencv/archive/refs/tags/4.6.0.tar.gz", sha256 = "1ec1cba65f9f20fe5a41fda1586e01c70ea0c9a6d7b67c9e13edf0cfe2239277" }]
+
+[[component]]
+id = "eigen"
+kind = "dependency"
+name = "Eigen"
+url = "https://gitlab.com/libeigen/eigen/-/tree/3.4.0"
+version = "3.4.0"
+spdx = "MPL-2.0"
+asset = "main"
+label = "Eigen 3.4.0"
+usage = "headers (Debian package, unpacked at build time), compiled into the Mercury library; source: <https://gitlab.com/libeigen/eigen/-/tree/3.4.0>"
+license_note = "MPL-2.0"
+license_files = [{ path = "build/mercury/deps/usr/share/doc/libeigen3-dev/copyright", generated = true }]
+
+[[component]]
+id = "zstd"
+kind = "dependency"
+name = "Zstandard"
+url = "https://github.com/facebook/zstd"
+version = "1.5 (SteamOS system library)"
+spdx = "BSD-3-Clause OR GPL-2.0-only"
+asset = "build"
+label = "Zstandard (libzstd)"
+usage = "the core (`core/replay.cpp`) links SteamOS's own `libzstd.so.1` to read Session Recorder sessions; nothing of it is stored here or shipped"
+license_note = "BSD-3-Clause (dual-licensed with GPL-2.0; used under BSD-3-Clause)"
+pins = [{ what = "https://deb.debian.org/debian/pool/main/e/eigen3/libeigen3-dev_3.4.0-4_all.deb", sha256 = "1a167bb381acb90c1d8450a8f3e66a09d216dbc64b33ac8a082a0912513ef939" }]
+
+[[component]]
+id = "cpython"
+kind = "dependency"
+name = "CPython (python-build-standalone)"
+url = "https://github.com/astral-sh/python-build-standalone"
+version = "3.12.16+20261110"
+spdx = "PSF-2.0"
+asset = "main"
+label = "CPython 3.12 ([python-build-standalone](https://github.com/astral-sh/python-build-standalone) `20261110`)"
+usage = "downloaded by `scripts/setup-python.sh` into `runtime/`; the prebuilt release includes it"
+license_note = "PSF-2.0, plus the licenses of the libraries it links (`runtime/lib/python3.12/LICENSE.txt` in the release)"
+license_files = [{ path = "runtime/lib/python3.12/LICENSE.txt", generated = true }]
+pins = [{ what = "cpython-3.12.16+20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz", sha256 = "b6a41defec4975d94b4ff1950236e7383e5c02ba40ea48c9ec33c66087a35aab" }]
+
+[[component]]
+id = "python-packages"
+kind = "dependency"
+name = "numpy, opencv-python-headless, onnxruntime (Python packages)"
+url = "https://pypi.org/"
+version = "numpy 2.2.6, opencv-python-headless 4.11.0.86, onnxruntime 1.22.1"
+spdx = "BSD-3-Clause AND Apache-2.0 AND MIT"
+asset = "main"
+label = "numpy, opencv-python-headless, onnxruntime"
+usage = "Python packages (`requirements.txt`), installed into `runtime/`; the prebuilt release includes numpy and opencv-python-headless unmodified (the tracker uses ONNX Runtime through `build/lib/`)"
+license_note = "BSD-3-Clause / Apache-2.0 + MIT / MIT (each wheel's license files are in its `dist-info` folder)"
+# The wheels carry their own licence files inside runtime/ (pinned with hashes in requirements.lock).
+
+[[component]]
+id = "conversion-tools"
+kind = "dependency"
+name = "onnx, onnxconverter-common, protobuf"
+url = "https://pypi.org/"
+version = "onnx 1.23.2, onnxconverter-common 1.16.0, protobuf 7.36.2"
+spdx = "Apache-2.0 AND MIT AND BSD-3-Clause"
+asset = "build"
+label = "onnx, onnxconverter-common, protobuf"
+usage = "fp16 model conversion (`requirements-tools.txt`)"
+license_note = "Apache-2.0 / MIT / BSD-3-Clause"
+# Pinned with hashes in requirements-tools.lock; used at build time only.
+
+[[component]]
+id = "frame-unboundedmouse"
+kind = "credit"
+group = "driver-prior-art"
+name = "frame-unboundedMouse"
+spdx = "MIT"
+text = """Prior art credited in the driver (no code copied): frame-unboundedMouse (Andalu30, MIT) and frametop
+(DeeJanuz, MIT) published the compositor-binding layout, the invisible render model and the
+start-disconnected / OptOut role handling for virtual controllers on the Steam Frame."""
+
+[[component]]
+id = "frametop"
+kind = "credit"
+group = "driver-prior-art"
+name = "frametop"
+spdx = "MIT"
+
+[[component]]
+id = "openvr-handskeletonsimulation"
+kind = "credit"
+name = "OpenVR sample driver handskeletonsimulation"
+url = "https://github.com/ValveSoftware/openvr/tree/master/samples/drivers/handskeletonsimulation"
+spdx = "BSD-3-Clause"
+text = """The Index wrist offset (`hand-ray/src/hand_skeleton.h`) is a value from Valve's OpenVR sample driver
+`samples/drivers/handskeletonsimulation` (BSD-3-Clause). The pose points of the invisible hand render models
+(`hand-ray/driver/frame_hand_ray/resources/rendermodels/frame_hand_ray_none_left|right/`: tip, grip, openxr_*) are the
+values of SteamVR's Valve Index controller render model (`valve_controller_knu_1_0_left|right.json`), so apps aim
+and grip from a hand as they would from an Index controller held in it."""
+
+[[component]]
+id = "umetrack"
+kind = "dependency"
+name = "UmeTrack"
+url = "https://github.com/facebookresearch/UmeTrack"
+version = "e263ec0844abf73457468a050a75853444d33d69"
+spdx = "CC-BY-NC-4.0"
+asset = "umetrack"
+label = "UmeTrack ([facebookresearch/UmeTrack](https://github.com/facebookresearch/UmeTrack) @ `e263ec08`), Meta Platforms, Inc. and affiliates"
+usage = "Meta's hand tracking network. `backends/umetrack/export/export.py` exports its graphs, without weights, from Meta's code (`backends/umetrack/graphs/`). The separate UmeTrack add-on ships them with weights converted from Meta's `pretrained_weights.torch` (BatchNorm folded; fp32 and fp16) by `backends/umetrack/pack/umetrack_pack.py` when the add-on is built (`scripts/make-umetrack-asset.sh`); nothing of it is in the MIT release"
+license_note = "CC BY-NC 4.0: **non-commercial use only**; the add-on is not covered by this repository's MIT License (`LICENSES/CC-BY-NC-4.0.txt`, `backends/umetrack/NOTICE.md`)"
+license_files = ["LICENSES/CC-BY-NC-4.0.txt"]
+pins = [
+    { what = "pretrained_models/pretrained_weights.torch, converted when the add-on is built", sha256 = "72eab0ea2c5c4518188ede4cf62e98f62eb1e4ef13628c0f20ad3fc56d1bf18d" },
+]
+
+[[component]]
+id = "ncnn"
+kind = "dependency"
+name = "ncnn"
+url = "https://github.com/Tencent/ncnn"
+version = "20261020"
+spdx = "BSD-3-Clause AND Zlib"
+asset = "umetrack"
+label = "[ncnn](https://github.com/Tencent/ncnn) 20261020, Tencent"
+usage = "runs UmeTrack's image backbone in the UmeTrack add-on (`backends/umetrack/src/ncnn_backbone.cpp`): built from Tencent's release source by `backends/umetrack/build_ncnn.sh` and linked statically into `libfht_backend_umetrack.so`; nothing of it is stored here"
+license_note = "BSD-3-Clause; its NEON math functions (`neon_mathfun.h`) are zlib-licensed (`LICENSE-ncnn.txt`)"
+license_files = [{ path = "build/ncnn/LICENSE-ncnn.txt", generated = true }]
+pins = [
+    { what = "ncnn-20261020-full-source.zip (release asset), checked by backends/umetrack/build_ncnn.sh", sha256 = "699d9acc67489eee0993a551ca1ebc247bbf0f4e33babe1dec810e6a9a52b988" },
+]

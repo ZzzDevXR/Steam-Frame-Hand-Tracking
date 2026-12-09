@@ -20,6 +20,12 @@ struct Hand3DInput {
   uint8_t hold = 0;
   HandStyle style = HandStyle::Holo;
   bool cutout = false;
+  bool button = false;
+  float button_center[3] = {};
+  float button_normal[3] = {0, 1, 0};
+  float button_radius_m = 0.016f;
+  float button_fill = 0;
+  bool button_pressed = false;
 };
 
 struct Hand3DCameraFrame {

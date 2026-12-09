@@ -19,11 +19,12 @@ These models were trained and published by **Moshi Turner** at **Collabora, Ltd.
 
 ## License
 
-The upstream repository states no license for these files, and we found no license for them anywhere else
-(checked November 2026). They are included here, with credit, only so the tracker can be installed without a
-separate download. **They are not covered by this repository's MIT License**, and we claim no rights in them.
+The upstream repository states no license for these files. The models' creators have given this project
+permission to use them. They are included here, with credit, so the tracker can be installed without a separate
+download. **They are not covered by this
+repository's MIT License**, and we claim no rights in them.
 
-If you hold rights in these models and want them removed or labelled differently, open an issue and we will
+If you hold rights in these models and want them labelled differently or removed, open an issue and we will
 do it.
 
 ## fp16

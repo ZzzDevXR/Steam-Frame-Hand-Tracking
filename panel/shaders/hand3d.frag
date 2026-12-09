@@ -14,6 +14,8 @@ layout(std140, set = 0, binding = 0) uniform EyeUniforms {
   vec4 ink;
   vec4 params;
   vec4 time_misc;
+  vec4 button;
+  vec4 button_normal;
   mat4 resize[17];
   vec4 dq_real[17];
   vec4 dq_dual[17];
@@ -204,7 +206,7 @@ vec4 shade_style(int style, vec3 N, vec3 V, float ndv, float fade_a, float pinch
   return shade_holo(N, V, ndv, fade_a, pinch_w, reg, lp);
 }
 
-void main() {
+vec4 shade_fragment() {
   const vec3 N = normalize(v_normal_w);
   const vec3 V = normalize(v_view_w);
   const float ndv = clamp(dot(N, V), 0.0, 1.0);
@@ -214,9 +216,8 @@ void main() {
 
   if (mode < 4 || u.params.w < 0.5) {
     const int fallback_style = mode >= 4 ? 0 : mode;
-    out_color = shade_style(fallback_style, N, V, ndv, fade_a, pinch_w, v_color_region.a, v_color_region.rgb,
-                            v_local_fade.xyz);
-    return;
+    return shade_style(fallback_style, N, V, ndv, fade_a, pinch_w, v_color_region.a, v_color_region.rgb,
+                       v_local_fade.xyz);
   }
 
   vec2 uv0, uv1;
@@ -240,10 +241,7 @@ void main() {
     luma = cam_w > 1e-4 ? (w1 * g1 + s0 * g0) / cam_w : 0.0;
   }
 
-  if (cam_w < 0.01) {
-    out_color = shade_holo(N, V, ndv, fade_a, pinch_w, v_color_region.a, v_local_fade.xyz);
-    return;
-  }
+  if (cam_w < 0.01) return shade_holo(N, V, ndv, fade_a, pinch_w, v_color_region.a, v_local_fade.xyz);
 
   const float tone = clamp(pow(clamp(luma, 0.0, 1.0), 0.84) * 1.08, 0.0, 1.0);
   vec3 col = vec3(tone);
@@ -256,5 +254,36 @@ void main() {
 
   const float feather = smoothstep(0.05, 0.42, ndv);
   const float alpha = clamp(feather * 0.96 + rim_mix * 0.35, 0.0, 0.98) * fade_a * cam_w;
-  out_color = vec4(col * alpha, alpha);
+  return vec4(col * alpha, alpha);
+}
+
+vec4 add_wrist_button(vec4 c) {
+  if (u.button.w <= 0.0) return c;
+  const vec3 nrm = normalize(u.button_normal.xyz);
+  const vec3 rel = (u.eye_world.xyz - v_view_w) - u.button.xyz;
+  const float along = dot(rel, nrm);
+  if (abs(along) > 0.03) return c;
+  const float d = length(rel - nrm * along) / u.button.w;
+  if (d > 1.2) return c;
+  const float facing = smoothstep(0.15, 0.45, dot(normalize(v_normal_w), nrm));
+  if (facing <= 0.0) return c;
+  const float aa = 0.08;
+  const bool pressed = u.time_misc.w > 1.5;
+  const float fill = pressed ? 1.0 : clamp(u.time_misc.w, 0.0, 1.0);
+  const float inside = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
+  const float rim = inside * smoothstep(0.70 - aa, 0.70 + aa, d);
+  const float filled = fill > 0.0 ? 1.0 - smoothstep(fill - aa, fill + aa, d) : 0.0;
+  const vec3 idle = vec3(0.36, 0.74, 1.0), lit = vec3(1.0, 0.64, 0.20);
+  const vec3 col = pressed ? lit : mix(idle, lit, fill);
+  const float a = facing * (pressed ? inside * 0.96 : max(max(rim * 0.95, inside * 0.32), filled * inside * 0.9));
+  return vec4(c.rgb * (1.0 - a) + col * a, c.a * (1.0 - a) + a);
+}
+
+void main() {
+  if (u.time_misc.z > 0.5) {
+    if (smoothstep(0.0, 1.0, v_local_fade.w) < 0.5) discard;
+    out_color = vec4(0.0);
+    return;
+  }
+  out_color = add_wrist_button(shade_fragment());
 }

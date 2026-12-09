@@ -14,6 +14,17 @@
       ]
     },
     {
+      "priority": 88,
+      "from_controller_type": "frame_controller",
+      "simulate_controller_type": true,
+      "simulate_render_model": false,
+      "simulate_HMD": false,
+      "autoremappings": [
+        { "from": "/user/hand/right/input/trigger", "to": "/user/hand/right/input/trigger" },
+        { "from": "/user/hand/right/input/grip", "to": "/user/hand/right/input/grip" }
+      ]
+    },
+    {
       "priority": 90,
       "from_controller_type": "knuckles",
       "simulate_controller_type": false,

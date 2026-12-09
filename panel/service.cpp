@@ -12,7 +12,10 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
+
+#include "catalog.h"
 
 extern char** environ;
 
@@ -48,9 +51,43 @@ std::filesystem::path model_config_path() {
   return {};
 }
 
-bool valid_model(const std::string& model) { return model == "stock" || model == "e42b"; }
+struct KnownModel {
+  const char* id;
+  const char* label;
+  const char* about;
+  bool addon;
+};
+constexpr KnownModel kKnownModels[] = {
+    {"stock", "Stock", "Monado stock", false},
+    {"e42b", "E42b", "Fine-tuned (E42b)", false},
+    {"umetrack", "UmeTrack", "Meta, non-commercial", true},
+};
+
+bool e42b_files_present() {
+  std::error_code ec;
+  if (const char* env_dir = std::getenv("FHL_MERCURY_MODELS_E42B_DIR"); env_dir && *env_dir) {
+    const std::filesystem::path dir(env_dir);
+    return std::filesystem::is_regular_file(dir / "grayscale_keypoint_jan18.onnx", ec) &&
+           std::filesystem::is_regular_file(dir / "grayscale_detection_160x160.onnx", ec);
+  }
+  const auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
+  if (ec) return false;
+  const auto dir = exe.parent_path().parent_path().parent_path() / "models" / "e42b-fp16";
+  return std::filesystem::is_regular_file(dir / "grayscale_keypoint_jan18.onnx", ec) &&
+         std::filesystem::is_regular_file(dir / "grayscale_detection_160x160.onnx", ec);
+}
 
 }  // namespace
+
+bool operator==(const ModelChoice& a, const ModelChoice& b) {
+  return a.id == b.id && a.label == b.label && a.about == b.about && a.available == b.available && a.note == b.note;
+}
+
+bool valid_model(const std::string& model) {
+  for (const KnownModel& k : kKnownModels)
+    if (model == k.id) return true;
+  return false;
+}
 
 bool set_driver_tune(const std::string& key, const std::string& value) {
   const char* runtime = std::getenv("XDG_RUNTIME_DIR");
@@ -100,18 +137,64 @@ bool save_model_choice(const std::string& model) {
   return std::rename(tmp.c_str(), path.c_str()) == 0;
 }
 
-bool e42b_model_available() {
+std::vector<ModelChoice> model_choices() {
   std::error_code ec;
-  if (const char* env_dir = std::getenv("FHL_MERCURY_MODELS_E42B_DIR"); env_dir && *env_dir) {
-    const std::filesystem::path dir(env_dir);
-    return std::filesystem::is_regular_file(dir / "grayscale_keypoint_jan18.onnx", ec) &&
-           std::filesystem::is_regular_file(dir / "grayscale_detection_160x160.onnx", ec);
-  }
   const auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
-  if (ec) return false;
-  const auto dir = exe.parent_path().parent_path().parent_path() / "models" / "e42b-fp16";
-  return std::filesystem::is_regular_file(dir / "grayscale_keypoint_jan18.onnx", ec) &&
-         std::filesystem::is_regular_file(dir / "grayscale_detection_160x160.onnx", ec);
+  const std::string root = ec ? std::string() : exe.parent_path().parent_path().parent_path().string();
+  static fht::HashCache cache;
+  static std::vector<std::string> logged(std::size(kKnownModels));
+  const auto entries = fht::scan_catalog(fht::default_catalog_options(root), cache);
+  std::vector<ModelChoice> out;
+  for (size_t i = 0; i < std::size(kKnownModels); ++i) {
+    const KnownModel& k = kKnownModels[i];
+    const std::string id = k.id, label = k.label;
+    ModelChoice c{id, label, k.about, false, {}};
+    std::string problem;
+    const char* env =
+        k.addon ? nullptr : std::getenv(id == "e42b" ? "FHL_MERCURY_MODELS_E42B_DIR" : "FHL_MERCURY_MODELS_DIR");
+    const fht::CatalogEntry* e = env && *env ? nullptr : fht::find_model(entries, id);
+    if (e) {
+      c.available = e->status == fht::ModelStatus::Ok;
+      switch (e->status) {
+        case fht::ModelStatus::Ok: break;
+        case fht::ModelStatus::MissingFiles: c.note = label + " not installed"; break;
+        case fht::ModelStatus::HashMismatch: c.note = label + " files changed"; break;
+        case fht::ModelStatus::MissingBackend:
+          c.note = (k.addon ? label : std::string("Mercury")) + " library missing";
+          break;
+        case fht::ModelStatus::Invalid: c.note = label + " manifest broken"; break;
+      }
+      if (!c.available) problem = e->reason;
+    } else if (k.addon) {
+      continue;
+    } else {
+      c.available = id != "e42b" || e42b_files_present();
+    }
+    if (!c.available && c.note.empty()) c.note = label + " not installed";
+    if (!c.available && problem.empty()) problem = c.note;
+    if (problem != logged[i]) {
+      if (!problem.empty()) std::fprintf(stderr, "model %s: %s\n", k.id, problem.c_str());
+      logged[i] = problem;
+    }
+    out.push_back(std::move(c));
+  }
+  return out;
+}
+
+const ModelChoice* find_choice(const std::vector<ModelChoice>& models, const std::string& id) {
+  for (const ModelChoice& c : models)
+    if (c.id == id) return &c;
+  return nullptr;
+}
+
+std::string default_model(const std::vector<ModelChoice>& models) {
+  const ModelChoice* umetrack = find_choice(models, "umetrack");
+  return umetrack && umetrack->available ? "umetrack" : "stock";
+}
+
+std::string usable_model(const std::vector<ModelChoice>& models, const std::string& wanted) {
+  const ModelChoice* c = find_choice(models, wanted);
+  return c && c->available ? wanted : default_model(models);
 }
 
 Service::Service(std::string unit) : unit_(std::move(unit)) {
@@ -215,7 +298,6 @@ void Service::refresh(HandState& state) {
     state.active = cached_.active;
     state.enabled = cached_.enabled;
   }
-  state.e42b_available = e42b_model_available();
 
   state.worker = WorkerStatus{};
   std::ifstream in(status_path_);

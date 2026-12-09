@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "mercury-e42b",
+  "display_name": "E42b",
+  "description": "Mercury with a keypoint model fine-tuned for the Steam Frame's cameras; the hand detector is the stock one.",
+  "aliases": ["e42b"],
+  "backend": "mercury",
+  "roles": ["finder", "tracker"],
+  "files": [
+    {
+      "path": "../e42b-fp16/grayscale_detection_160x160.onnx",
+      "sha256": "bfa452bf3a4210ebde26615a5708301b562e6a7fe01fa849edb4ac1b1a977237",
+      "role": "detector"
+    },
+    {
+      "path": "../e42b-fp16/grayscale_keypoint_jan18.onnx",
+      "sha256": "9903ed2f6408fa9cea07c9991ce3ff636223315abe3f8ffe10ecb263ce8ab516",
+      "role": "keypoints"
+    }
+  ],
+  "license": {
+    "spdx": "LicenseRef-Mercury-Models",
+    "asset": "main",
+    "redistributable": "with-credit"
+  },
+  "provenance": {
+    "kind": "derived",
+    "from": "mercury-stock (fp32 keypoint model, hand-tracking-models @ 37a8a81b)",
+    "authors": "Moshi Turner, Collabora, Ltd. (base model); ZzzDevXR (fine-tuning)",
+    "training_data": ["ZzzDevXR's own synthetic hand data pipeline (Steam Frame camera rig)"],
+    "notes": "The detector is byte-identical to the stock fp16 detector."
+  },
+  "runtime": {
+    "onnxruntime": ">=1.22",
+    "precision": "fp16",
+    "views": [2, 4]
+  }
+}

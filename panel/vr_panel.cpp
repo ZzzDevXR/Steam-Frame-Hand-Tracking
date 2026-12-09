@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "openvr.h"
+#include "service.h"
+#include "wrist_button.h"
 
 namespace {
 
@@ -179,6 +181,18 @@ double VrPanel::system_hold_s() const {
   return error == vr::VRSettingsError_None && ms >= 0 ? ms * 1e-3 : kDriverDefault;
 }
 
+void VrPanel::wrist_button(int& mode, int& hand, double& hold_s) const {
+  mode = 1, hand = 0, hold_s = 1.2;
+  if (!connected_) return;
+  vr::EVRSettingsError error = vr::VRSettingsError_None;
+  const int32_t m = vr::VRSettings()->GetInt32("driver_frame_hand_ray", "wristButton", &error);
+  if (error == vr::VRSettingsError_None && m >= 0 && m <= 2) mode = m;
+  const int32_t h = vr::VRSettings()->GetInt32("driver_frame_hand_ray", "wristButtonHand", &error);
+  if (error == vr::VRSettingsError_None && (h == 0 || h == 1)) hand = h;
+  const float ms = vr::VRSettings()->GetFloat("driver_frame_hand_ray", "wristButtonHoldMs", &error);
+  if (error == vr::VRSettingsError_None && ms >= 200 && ms <= 5000) hold_s = ms * 1e-3;
+}
+
 bool VrPanel::mask() const {
   if (!connected_) return false;
   vr::EVRSettingsError error = vr::VRSettingsError_None;
@@ -212,12 +226,12 @@ void VrPanel::save_style(const std::string& style) {
 }
 
 std::string VrPanel::model() const {
-  if (!connected_) return "stock";
+  if (!connected_) return {};
   char value[32] = {};
   vr::EVRSettingsError error = vr::VRSettingsError_None;
   vr::VRSettings()->GetString("driver_frame_hand_ray", "handModel", value, sizeof value, &error);
-  if (error == vr::VRSettingsError_None && std::string(value) == "e42b") return "e42b";
-  return "stock";
+  if (error == vr::VRSettingsError_None && valid_model(value)) return value;
+  return {};
 }
 
 void VrPanel::save_model(const std::string& model) {
@@ -300,6 +314,31 @@ bool VrPanel::render_hands_3d(const fho::Packet& hands, const HandPoseRig rigs[2
     inputs[h].hold = hands.hands[h].hold;
     inputs[h].style = style;
     inputs[h].cutout = cutout;
+    if (hands.hands[h].flags & fho::kWristButton) {
+      const auto& j = hands.hands[h].joints;
+      const auto at = [&](int i) { return fhr::Vec3{j[i][0], j[i][1], j[i][2]}; };
+      fhr::Vec3 spot, normal;
+      if (fhr::wrist_button_spot(at(fhr::kWrist), at(fhr::kIndexProximal), at(fhr::kMiddleProximal),
+                                 at(fhr::kLittleProximal), h == 1, fhr::WristButtonParams{}, spot, normal)) {
+        constexpr double kHoloButtonFingersM = 0.018, kHoloButtonLittleM = 0.006;
+        if (!use_paw) {
+          const fhr::Vec3 fingers = fhr::normalized(at(fhr::kMiddleProximal) - at(fhr::kWrist));
+          fhr::Vec3 little = at(fhr::kLittleProximal) - at(fhr::kIndexProximal);
+          little = fhr::normalized(little - fingers * fhr::dot(little, fingers) - normal * fhr::dot(little, normal));
+          spot = spot + fingers * kHoloButtonFingersM + little * kHoloButtonLittleM;
+        }
+        inputs[h].button = true;
+        inputs[h].button_center[0] = float(spot.x);
+        inputs[h].button_center[1] = float(spot.y);
+        inputs[h].button_center[2] = float(spot.z);
+        inputs[h].button_normal[0] = float(normal.x);
+        inputs[h].button_normal[1] = float(normal.y);
+        inputs[h].button_normal[2] = float(normal.z);
+        const uint8_t f = hands.hands[h].flags;
+        inputs[h].button_pressed = (f & fho::kSystemDown) != 0;
+        inputs[h].button_fill = (f & fho::kSystemArmed) ? hands.hands[h].hold / 255.0f : 0.0f;
+      }
+    }
   }
 
   if (!gpu_hand3d_.render_frame(inputs, eyes_pos, head_pose, camera, elapsed_s, error)) {

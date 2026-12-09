@@ -66,13 +66,20 @@ def eye_point_parameters(head_from_reference, reference_from_first):
     return {'eye_x_m': float(x), 'eye_y_m': float(y), 'eye_z_m': float(z)}
 
 
-def hand_quality(native):
-    joints = [round(float(c), 4) for c in native.joint_confidence]
+def quality_fields(confidence, joint_confidence, is_hand, views_used, reprojection_error, rejection_stage):
+    joints = [round(float(c), 4) for c in joint_confidence]
     fingers = [round((joints[a] + joints[b]) / 2, 4) for a, b in FINGER_TIP_KEYPOINTS]
-    return {'confidence': round(float(native.hand_confidence), 4), 'is_hand': round(float(native.is_hand), 4),
-            'views_used': int(native.views_used), 'reprojection_error': round(float(native.reprojection_error), 5),
-            'rejection_stage': int(native.rejection_stage), 'joint_confidence': joints,
+    return {'confidence': round(float(confidence), 4),
+            'is_hand': None if is_hand is None else round(float(is_hand), 4),
+            'views_used': int(views_used),
+            'reprojection_error': None if reprojection_error is None else round(float(reprojection_error), 5),
+            'rejection_stage': int(rejection_stage), 'joint_confidence': joints,
             'finger_confidence': fingers, 'pinch_confidence': min(fingers[0], fingers[1])}
+
+
+def hand_quality(native):
+    return quality_fields(native.hand_confidence, native.joint_confidence, native.is_hand, native.views_used,
+                          native.reprojection_error, native.rejection_stage)
 
 
 def hand_qualities(native):

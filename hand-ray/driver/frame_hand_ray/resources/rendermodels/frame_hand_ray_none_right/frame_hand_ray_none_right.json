@@ -1,0 +1,132 @@
+{
+  "thumbnail": "frame_hand_ray_none.png",
+  "components": {
+    "body": {
+      "filename": "frame_hand_ray_none.obj",
+      "component_local": {
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotate_xyz": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "tip": {
+      "component_local": {
+        "origin": [
+          -0.006,
+          -0.015,
+          0.02
+        ],
+        "rotate_xyz": [
+          -40.0,
+          5.0,
+          0.0
+        ]
+      }
+    },
+    "grip": {
+      "component_local": {
+        "origin": [
+          0.0,
+          -0.015,
+          0.13
+        ],
+        "rotate_xyz": [
+          15.392,
+          2.071,
+          -0.303
+        ]
+      }
+    },
+    "handgrip": {
+      "component_local": {
+        "origin": [
+          0.003851,
+          0.003715,
+          0.075948
+        ],
+        "rotate_xyz": [
+          15.392,
+          2.071,
+          -0.303
+        ]
+      }
+    },
+    "openxr_handmodel": {
+      "component_local": {
+        "origin": [
+          0.015,
+          -0.015,
+          0.13
+        ],
+        "rotate_xyz": [
+          -40.0,
+          5.0,
+          0.0
+        ]
+      }
+    },
+    "openxr_pinch": {
+      "component_local": {
+        "origin": [
+          -0.05,
+          0.006,
+          0.0675
+        ],
+        "rotate_xyz": [
+          -70.0,
+          15.0,
+          -35.0
+        ]
+      }
+    },
+    "openxr_poke": {
+      "component_local": {
+        "origin": [
+          0.04,
+          -0.0575,
+          0.0039
+        ],
+        "rotate_xyz": [
+          -60.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "openxr_aim": {
+      "component_local": {
+        "origin": [
+          -0.006,
+          -0.015,
+          0.02
+        ],
+        "rotate_xyz": [
+          -40.0,
+          5.0,
+          0.0
+        ]
+      }
+    },
+    "openxr_grip": {
+      "component_local": {
+        "origin": [
+          0.0,
+          -0.015,
+          0.13
+        ],
+        "rotate_xyz": [
+          15.392,
+          2.071,
+          -0.303
+        ]
+      }
+    }
+  }
+}

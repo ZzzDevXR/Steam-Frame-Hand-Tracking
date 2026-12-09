@@ -224,9 +224,12 @@ enum : int {
 };
 
 constexpr char kMagic[4] = {'F', 'H', 'R', '1'};
+constexpr uint8_t kHandUmeTrack = 1;
+constexpr uint8_t kHandTracked = 2;
 struct HandSample {
   bool valid = false;
   bool pinch = false;
+  uint8_t flags = 0;
   float pinch_distance_m = -1;
   Vec3 anchor_head;
   Vec3 wrist_head;
@@ -269,6 +272,7 @@ inline bool decode(const uint8_t* data, size_t size, Packet& out) {
   for (auto& h : out.hands) {
     h.valid = p[0] != 0;
     h.pinch = p[1] != 0;
+    h.flags = p[2];
     std::memcpy(&h.pinch_distance_m, p + 4, 4);
     float v[6];
     std::memcpy(v, p + 8, 24);

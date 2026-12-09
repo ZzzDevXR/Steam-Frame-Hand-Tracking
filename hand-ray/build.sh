@@ -10,7 +10,8 @@ CXX="${CXX:-g++}"
 OUT="$HERE/driver/frame_hand_ray/bin/linuxarm64"
 mkdir -p "$OUT"
 "$CXX" -std=c++17 -O2 -g -fPIC -shared -fvisibility=hidden -Wall -Wextra -Wshadow \
-  -isystem "$HEADERS" "$HERE/src/driver_frame_hand_ray.cpp" -o "$OUT/driver_frame_hand_ray.so.new" -lpthread
+  -isystem "$HEADERS" -I "$HERE/../include" "$HERE/src/driver_frame_hand_ray.cpp" \
+  -o "$OUT/driver_frame_hand_ray.so.new" -lpthread
 mv -f "$OUT/driver_frame_hand_ray.so.new" "$OUT/driver_frame_hand_ray.so"
 nm -D --defined-only "$OUT/driver_frame_hand_ray.so" | grep -q HmdDriverFactory || { echo "HmdDriverFactory not exported"; exit 1; }
 sha256sum "$OUT/driver_frame_hand_ray.so"

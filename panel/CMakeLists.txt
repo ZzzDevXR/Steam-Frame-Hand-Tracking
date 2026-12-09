@@ -4,6 +4,7 @@ project(frame_hand_tracking_panel LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -43,10 +44,14 @@ target_include_directories(frame-hand-tracking-panel PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../hand-ray/src"
   "${FCA_SOURCE_DIR}/native/include" "${FCA_SOURCE_DIR}/native/common" "${prompt}"
   "${prompt}/third_party/frameeyeosc" "${prompt}/third_party/openvr")
+set(FHT_CORE_STATIC_ONLY ON)
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../core" fht_core)
 target_link_directories(frame-hand-tracking-panel PRIVATE "${FCA_OPENVR_LIB_DIR}")
-target_link_libraries(frame-hand-tracking-panel PRIVATE PkgConfig::CAIRO PkgConfig::FREETYPE PkgConfig::VULKAN openvr_api)
+target_link_libraries(frame-hand-tracking-panel PRIVATE PkgConfig::CAIRO PkgConfig::FREETYPE PkgConfig::VULKAN openvr_api
+  fht_core)
 set_target_properties(frame-hand-tracking-panel PROPERTIES BUILD_RPATH "${FCA_OPENVR_RUNTIME_DIR}")
-target_compile_options(frame-hand-tracking-panel PRIVATE -Wall -Wextra)
+target_compile_options(frame-hand-tracking-panel PRIVATE -Wall -Wextra
+  -include "${CMAKE_CURRENT_SOURCE_DIR}/glibc_compat.h")
 file(GLOB _assets CONFIGURE_DEPENDS "${prompt}/assets/*.ttf" "${prompt}/assets/*.png")
 set_source_files_properties("${prompt}/doodle_assets.cpp" PROPERTIES
   COMPILE_DEFINITIONS "DOODLE_ASSET_DIR=\"${prompt}/assets\"" OBJECT_DEPENDS "${_assets}")

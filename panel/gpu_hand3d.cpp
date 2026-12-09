@@ -38,6 +38,8 @@ constexpr VkFormat kCamFormat = VK_FORMAT_R8_UNORM;
 constexpr float kNearM = 0.03f;
 constexpr float kFarM = 4.0f;
 constexpr float kCutoutInflateM = 0.0085f;
+constexpr uint32_t kOccluderSlot = 4;
+constexpr uint32_t kUboSlots = 8;
 
 struct EyeUniforms {
   float view_proj[16];
@@ -53,11 +55,13 @@ struct EyeUniforms {
   float ink[4];
   float params[4];
   float time_misc[4];
+  float button[4];
+  float button_normal[4];
   float resize[hand_assets::kBoneCount][16];
   float dq_real[hand_assets::kBoneCount][4];
   float dq_dual[hand_assets::kBoneCount][4];
 };
-static_assert(sizeof(EyeUniforms) == 400 + hand_assets::kBoneCount * (64 + 32), "EyeUniforms std140 size mismatch");
+static_assert(sizeof(EyeUniforms) == 432 + hand_assets::kBoneCount * (64 + 32), "EyeUniforms std140 size mismatch");
 
 std::string vk_err(const char* what, VkResult r) {
   return std::string(what) + " failed (VkResult " + std::to_string(int(r)) + ")";
@@ -236,10 +240,13 @@ bool GpuHand3D::create(VulkanContext& context, const CameraCutoutRig& rig, std::
   deps[0].srcSubpass = VK_SUBPASS_EXTERNAL;
   deps[0].dstSubpass = 0;
   deps[0].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                         VK_PIPELINE_STAGE_TRANSFER_BIT;
-  deps[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-  deps[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT;
-  deps[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+                         VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+  deps[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                         VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+  deps[0].srcAccessMask =
+      VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+  deps[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                          VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 
   deps[1].srcSubpass = 0;
   deps[1].dstSubpass = VK_SUBPASS_EXTERNAL;
@@ -260,8 +267,8 @@ bool GpuHand3D::create(VulkanContext& context, const CameraCutoutRig& rig, std::
   if (r != VK_SUCCESS) return fail("vkCreateRenderPass", r);
 
   const VkMemoryPropertyFlags host_props = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-  if (!create_buffer(VkDeviceSize(ubo_stride_) * 4, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, host_props, ubo_, ubo_mem_,
-                     &ubo_mapped_, error)) {
+  if (!create_buffer(VkDeviceSize(ubo_stride_) * kUboSlots, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, host_props, ubo_,
+                     ubo_mem_, &ubo_mapped_, error)) {
     destroy();
     return false;
   }
@@ -721,6 +728,7 @@ bool GpuHand3D::render_frame(const Hand3DInput hands[2], const float eyes_pos[2]
   bool draw_hand[2] = {};
   int mesh_kind[2] = {};
   int slots[2] = {};
+  EyeUniforms hand_u[2][2] = {};
   for (int h = 0; h < 2; ++h) {
     if (!hands[h].visible || hands[h].overlay == 0 || hands[h].rig == nullptr || !hands[h].rig->valid) continue;
     draw_hand[h] = true;
@@ -733,7 +741,7 @@ bool GpuHand3D::render_frame(const Hand3DInput hands[2], const float eyes_pos[2]
 
     const doodle::Color ink = status_ink(hands[h].flags, hands[h].hold);
     for (int eye = 0; eye < 2; ++eye) {
-      EyeUniforms u{};
+      EyeUniforms& u = hand_u[h][eye];
       build_offaxis_view_proj(hands[h].placement, hands[h].half_x_m, hands[h].half_y_m, eyes_pos[eye], kNearM, kFarM,
                               u.view_proj);
       std::memcpy(u.head_from_world, head_from_world, sizeof u.head_from_world);
@@ -767,11 +775,35 @@ bool GpuHand3D::render_frame(const Hand3DInput hands[2], const float eyes_pos[2]
       u.params[3] = camera.valid ? 1.0f : 0.0f;
       u.time_misc[0] = elapsed_s;
       u.time_misc[1] = float(h);
+      if (hands[h].button) {
+        std::memcpy(u.button, hands[h].button_center, sizeof hands[h].button_center);
+        u.button[3] = hands[h].button_radius_m;
+        std::memcpy(u.button_normal, hands[h].button_normal, sizeof hands[h].button_normal);
+        u.time_misc[3] = hands[h].button_pressed ? 2.0f : std::clamp(hands[h].button_fill, 0.0f, 1.0f);
+      }
       std::memcpy(u.resize, hands[h].rig->resize, sizeof u.resize);
       std::memcpy(u.dq_real, hands[h].rig->dq_real, sizeof u.dq_real);
       std::memcpy(u.dq_dual, hands[h].rig->dq_dual, sizeof u.dq_dual);
 
       const size_t offset = size_t(2 * h + eye) * size_t(ubo_stride_);
+      std::memcpy(static_cast<uint8_t*>(ubo_mapped_) + offset, &u, sizeof u);
+    }
+  }
+
+  bool has_occluder[2] = {};
+  for (int h = 0; h < 2; ++h) {
+    const int o = 1 - h;
+    if (!draw_hand[h] || !draw_hand[o]) continue;
+    has_occluder[h] = true;
+    for (int eye = 0; eye < 2; ++eye) {
+      EyeUniforms u = hand_u[h][eye];
+      std::memcpy(u.resize, hands[o].rig->resize, sizeof u.resize);
+      std::memcpy(u.dq_real, hands[o].rig->dq_real, sizeof u.dq_real);
+      std::memcpy(u.dq_dual, hands[o].rig->dq_dual, sizeof u.dq_dual);
+      u.eye_world[3] = hand_u[o][eye].eye_world[3];
+      u.time_misc[2] = 1.0f;
+      u.button[3] = 0;
+      const size_t offset = size_t(kOccluderSlot + 2 * h + eye) * size_t(ubo_stride_);
       std::memcpy(static_cast<uint8_t*>(ubo_mapped_) + offset, &u, sizeof u);
     }
   }
@@ -837,9 +869,24 @@ bool GpuHand3D::render_frame(const Hand3DInput hands[2], const float eyes_pos[2]
   clears[0].color = {{0.0f, 0.0f, 0.0f, 0.0f}};
   clears[1].depthStencil = {1.0f, 0};
 
+  const auto draw_eyes = [&](const StaticMesh& mesh, uint32_t first_slot) {
+    const VkDeviceSize v_off = 0;
+    vkCmdBindVertexBuffers(cmd_, 0, 1, &mesh.vbuf, &v_off);
+    vkCmdBindIndexBuffer(cmd_, mesh.ibuf, 0, VK_INDEX_TYPE_UINT16);
+    for (int eye = 0; eye < 2; ++eye) {
+      const VkViewport vp{float(eye * kEyeSize), 0.0f, float(kEyeSize), float(kEyeSize), 0.0f, 1.0f};
+      const VkRect2D sc{{eye * kEyeSize, 0}, {uint32_t(kEyeSize), uint32_t(kEyeSize)}};
+      vkCmdSetViewport(cmd_, 0, 1, &vp);
+      vkCmdSetScissor(cmd_, 0, 1, &sc);
+      const uint32_t dyn_off = (first_slot + uint32_t(eye)) * ubo_stride_;
+      vkCmdBindDescriptorSets(cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_layout_, 0, 1, &descriptor_set_, 1,
+                              &dyn_off);
+      vkCmdDrawIndexed(cmd_, mesh.index_count, 1, 0, 0, 0);
+    }
+  };
+
   for (int h = 0; h < 2; ++h) {
     if (!draw_hand[h]) continue;
-    const StaticMesh& sm = meshes_[mesh_kind[h]][h];
     VkRenderPassBeginInfo rp{};
     rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rp.renderPass = render_pass_;
@@ -849,21 +896,8 @@ bool GpuHand3D::render_frame(const Hand3DInput hands[2], const float eyes_pos[2]
     rp.pClearValues = clears;
     vkCmdBeginRenderPass(cmd_, &rp, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdBindPipeline(cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
-
-    const VkDeviceSize v_off = 0;
-    vkCmdBindVertexBuffers(cmd_, 0, 1, &sm.vbuf, &v_off);
-    vkCmdBindIndexBuffer(cmd_, sm.ibuf, 0, VK_INDEX_TYPE_UINT16);
-
-    for (int eye = 0; eye < 2; ++eye) {
-      const VkViewport vp{float(eye * kEyeSize), 0.0f, float(kEyeSize), float(kEyeSize), 0.0f, 1.0f};
-      const VkRect2D sc{{eye * kEyeSize, 0}, {uint32_t(kEyeSize), uint32_t(kEyeSize)}};
-      vkCmdSetViewport(cmd_, 0, 1, &vp);
-      vkCmdSetScissor(cmd_, 0, 1, &sc);
-      const uint32_t dyn_off = uint32_t(2 * h + eye) * ubo_stride_;
-      vkCmdBindDescriptorSets(cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_layout_, 0, 1, &descriptor_set_, 1,
-                              &dyn_off);
-      vkCmdDrawIndexed(cmd_, sm.index_count, 1, 0, 0, 0);
-    }
+    if (has_occluder[h]) draw_eyes(meshes_[mesh_kind[1 - h]][1 - h], kOccluderSlot + uint32_t(2 * h));
+    draw_eyes(meshes_[mesh_kind[h]][h], uint32_t(2 * h));
     vkCmdEndRenderPass(cmd_);
   }
 

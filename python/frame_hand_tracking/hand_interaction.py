@@ -12,7 +12,9 @@ except ImportError:  # pragma: no cover
 SOCKET_NAME = b'\0frame_hand_ray'
 MAGIC, VERSION = b'FHR1', 3
 HEADER = struct.Struct('<4sIqqI')
-HAND = struct.Struct('<BBxxf3f3f')
+HAND = struct.Struct('<BBBxf3f3f')
+HAND_UMETRACK = 1
+HAND_TRACKED = 2
 XR_JOINTS = 26
 SKELETON = struct.Struct('<B3x' + '7f' * XR_JOINTS)
 QUALITY = struct.Struct('<6f')
@@ -161,10 +163,10 @@ def encode(capture_ns, sequence, hands, send_ns=None):
                        sequence & 0xffffffff)]
     for h in hands:
         if h is None:
-            out.append(HAND.pack(0, 0, -1.0, 0, 0, 0, 0, 0, 0))
+            out.append(HAND.pack(0, 0, 0, -1.0, 0, 0, 0, 0, 0, 0))
         else:
-            out.append(HAND.pack(1, int(bool(h['pinch'])), float(h['pinch_distance_m']), *map(float, h['anchor_head']),
-                                 *map(float, h['wrist_head'])))
+            out.append(HAND.pack(1, int(bool(h['pinch'])), int(h.get('flags', 0)) & 0xff, float(h['pinch_distance_m']),
+                                 *map(float, h['anchor_head']), *map(float, h['wrist_head'])))
     for h in hands:
         joints = h.get('joints_head') if h is not None else None
         if joints is None:
@@ -231,8 +233,9 @@ class HandRaySender:
     def _to_head(self, p):
         return self.T[:3, :3] @ np.asarray(p, float) + self.T[:3, 3]
 
-    def process(self, record, t_s=None):
+    def process(self, record, t_s=None, model=None):
         t_s = time.monotonic() if t_s is None else t_s
+        model_flags = HAND_UMETRACK if model == 'umetrack' else 0
         try:
             capture = int(record.get('source_timestamp_ns') or 0)
         except (TypeError, ValueError):
@@ -261,7 +264,8 @@ class HandRaySender:
                              'anchor_head': self._to_head((j[INDEX_MCP] + j[MIDDLE_MCP]) / 2),
                              'wrist_head': self._to_head(j[WRIST]), 'joints_head': skeleton[side],
                              'confidence': source[side].get('confidence'),
-                             'finger_confidence': source[side].get('finger_confidence')}
+                             'finger_confidence': source[side].get('finger_confidence'),
+                             'flags': model_flags | (HAND_TRACKED if source[side].get('tracked') else 0)}
         self.sequence += 1
         packet = encode(capture, self.sequence, payload)
         if self.sock is not None:

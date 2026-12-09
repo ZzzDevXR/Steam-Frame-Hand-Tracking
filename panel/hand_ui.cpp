@@ -1,11 +1,14 @@
 #include "hand_ui.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
 using namespace doodle;
 
 namespace {
+
+constexpr double kModelNoteRoom = 200;
 
 struct Summary {
   Chip chip;
@@ -120,27 +123,39 @@ void draw_panel(Canvas& canvas, const HandState& s, std::vector<Button>& buttons
 
   y = row(4, "Model");
   const double my = y + (row_h - control_h) / 2;
-  const int selected_model = s.model == "e42b" ? 1 : 0;
-  const char* const model_labels[2] = {"Stock", "E42b"};
-  const char* const model_decisions[2] = {"model:stock", "model:e42b"};
-  for (int i = 0; i < 2; ++i) {
-    const bool available = i == 0 || s.e42b_available;
-    const Style style = !available             ? Style::Disabled
-                        : selected_model == i  ? Style::Selected
-                                               : Style::Outline;
-    button(cr, buttons, hover, model_labels[i], style, bx + i * (choice_w + gap), my, choice_w, control_h,
-           model_decisions[i], "", (i % 2 == 1) != (selected_model == i));
+  const int model_count = int(s.models.size());
+  const double model_w =
+      model_count > 2 ? std::min(choice_w, (tw - label_w - kModelNoteRoom - (model_count - 1) * gap) / model_count)
+                      : choice_w;
+  const ModelChoice* selected = find_choice(s.models, s.model);
+  for (int i = 0; i < model_count; ++i) {
+    const ModelChoice& c = s.models[size_t(i)];
+    const bool chosen = &c == selected;
+    const Style style = !c.available ? Style::Disabled : chosen ? Style::Selected : Style::Outline;
+    button(cr, buttons, hover, c.label, style, bx + i * (model_w + gap), my, model_w, control_h, "model:" + c.id, "",
+           (i % 2 == 1) != chosen);
   }
-  const double note_x = bx + 2 * (choice_w + gap) + 8;
+  const double note_x = bx + model_count * (model_w + gap) + 8;
   const double note_w = m + tw - note_x;
-  const bool model_loading = s.switching.empty() && s.active == "active" && s.worker.fresh &&
-                             !s.worker.model.empty() && s.worker.model != s.model;
-  const std::string model_note = !s.e42b_available     ? "E42b not installed"
-                                 : model_loading       ? "Switching…"
-                                 : selected_model == 1 ? "Fine-tuned (E42b)"
-                                                       : "Monado stock";
-  text(cr, model_note, note_x, y + row_h / 2 + 7, kCaption, Weight::Bold, model_loading ? kOrange : kChalkMuted,
-       note_w);
+  const bool worker_reports = s.switching.empty() && s.active == "active" && s.worker.fresh && !s.worker.model.empty();
+  const ModelChoice* running = find_choice(s.models, s.worker.model);
+  const ModelChoice* unavailable = nullptr;
+  for (const ModelChoice& c : s.models)
+    if (!c.available && !unavailable) unavailable = &c;
+  std::string model_note;
+  bool model_warn = false;
+  if (s.model_switching) {
+    model_note = "Switching…";
+    model_warn = true;
+  } else if (worker_reports && s.worker.model != s.model) {
+    model_note = "Running " + (running ? running->label : s.worker.model);
+    model_warn = true;
+  } else if (unavailable) {
+    model_note = unavailable->note;
+  } else if (selected) {
+    model_note = selected->about;
+  }
+  text(cr, model_note, note_x, y + row_h / 2 + 7, kCaption, Weight::Bold, model_warn ? kOrange : kChalkMuted, note_w);
   rule(cr, m, top + 5 * row_h, tw);
 
   const double hint_y = top + 5 * row_h + 34;
@@ -150,9 +165,16 @@ void draw_panel(Canvas& canvas, const HandState& s, std::vector<Button>& buttons
     text(cr, "Point at what you look at: the laser shows. Pinch: click.", m, hint_y, kCaption, Weight::Bold,
          kChalkMuted, tw);
   }
-  char palm[96];
-  std::snprintf(palm, sizeof palm, "Look at your open palm, pinch and hold %.3g s: dashboard.", s.system_hold_s);
-  text(cr, palm, m, hint_y + 25, kCaption, Weight::Bold, kChalkMuted, tw);
+  const std::string& running_model = s.worker.fresh && !s.worker.model.empty() ? s.worker.model : s.model;
+  const bool wrist = s.wrist_button == 2 || (s.wrist_button == 1 && running_model == "umetrack");
+  char system[128];
+  if (wrist)
+    std::snprintf(system, sizeof system,
+                  "Touch the button on your %s wrist with your %s index, hold %.2g s: dashboard.",
+                  s.wrist_hand ? "right" : "left", s.wrist_hand ? "left" : "right", s.wrist_hold_s);
+  else
+    std::snprintf(system, sizeof system, "Look at your open palm, pinch and hold %.3g s: dashboard.", s.system_hold_s);
+  text(cr, system, m, hint_y + 25, kCaption, Weight::Bold, kChalkMuted, tw);
 }
 
 void draw_thumbnail(Canvas& canvas) { sticker_icon(canvas, Pose::ThumbsUp); }

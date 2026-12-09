@@ -1,0 +1,4 @@
+{
+  global: fht_backend_entry;
+  local: *;
+};

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 ZzzDevXR
+# SPDX-License-Identifier: MIT
+#
+# The C++ style the code is written in: Google's, with 120 columns. Hand-aligned trailing comments and include
+# groups stay as written. scripts/lint.sh --format checks it; nothing reformats the code on its own.
+BasedOnStyle: Google
+ColumnLimit: 120
+DerivePointerAlignment: false
+PointerAlignment: Left
+IncludeBlocks: Preserve
+AlignTrailingComments:
+  Kind: Leave

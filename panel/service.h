@@ -6,6 +6,16 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
+
+struct ModelChoice {
+  std::string id;
+  std::string label;
+  std::string about;
+  bool available = false;
+  std::string note;
+};
+bool operator==(const ModelChoice& a, const ModelChoice& b);
 
 struct WorkerStatus {
   bool fresh = false;
@@ -30,16 +40,23 @@ struct HandState {
   std::string cutout_note;
   bool cutout_error = false;
   std::string model = "stock";
-  bool e42b_available = false;
+  std::vector<ModelChoice> models;
+  bool model_switching = false;
   double system_hold_s = 5;
+  int wrist_button = 1, wrist_hand = 0;
+  double wrist_hold_s = 1.2;
 
   bool on() const { return enabled || active == "active" || active == "activating"; }
 };
 
 bool set_driver_tune(const std::string& key, const std::string& value);
+bool valid_model(const std::string& model);
 std::string read_model_choice();
 bool save_model_choice(const std::string& model);
-bool e42b_model_available();
+std::vector<ModelChoice> model_choices();
+const ModelChoice* find_choice(const std::vector<ModelChoice>& models, const std::string& id);
+std::string default_model(const std::vector<ModelChoice>& models);
+std::string usable_model(const std::vector<ModelChoice>& models, const std::string& wanted);
 
 class Service {
  public:
